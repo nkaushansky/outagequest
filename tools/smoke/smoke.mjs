@@ -580,6 +580,30 @@ for (const size of ["short", "small"])
     ok(await page.evaluate(() => oq.scene.cam + oq.scene.vw <= oq.scene.room.width + 1), "turning the phone doesn't run the view off the end of the street");
   });
 
+// They go round and round behind the glass, and you can talk to them while they do.
+await part("doors: tap the people going round", "phone", {}, async (g) => {
+  for (const [room, door, x] of [["lobby", 240, 330], ["front", 690, 850]]) {
+    const hits = await g.page.evaluate(async ([room, door, at]) => {
+      const s = oq.state;
+      oq.begin();
+      oq.ui.hide();
+      for (const f of ["visitor", "sticker_on", "hq_seen", "lobby_seen", "two_seen", "sign_taken", "sign_swing", "looped"]) s.flags.add(f);
+      s.room = room;
+      s.at = { x: at, y: 312, flip: true };
+      await oq.show();
+      oq.finish(oq.begin());
+      const n = {};
+      for (const end = performance.now() + 4000; performance.now() < end; await new Promise((r) => setTimeout(r, 60)))
+        for (let x = door - 66; x < door + 66; x += 12) for (let y = 70; y < 276; y += 12) {
+          const id = oq.scene.pick(x, y);
+          n[id] = (n[id] ?? 0) + 1;
+        }
+      return n;
+    }, [room, door, x]);
+    for (const who of ["brayden", "gail"]) ok(hits[who] > 100, `${who} can be tapped in the ${room} door`, JSON.stringify(hits));
+  }
+});
+
 await part("sweep: every verb on every thing", "desktop", { reducedMotion: "reduce" }, async (g) => {
   await g.start();
   await office(g);
