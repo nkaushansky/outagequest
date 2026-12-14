@@ -243,7 +243,8 @@ await part("play: every ticket", "desktop", {}, async (g) => {
   await ending(g);
   await g.page.click(".card .go");
   await g.page.waitForTimeout(600);
-  ok((await g.see()).room === "lobby", "can go back and look around");
+  const back = await g.see();
+  ok(back.room === "lobby" && back.tickets.length === tickets, "can go back and look around, and the tickets stay closed");
 });
 
 await part("die: every way", "desktop", {}, async (g) => {
@@ -556,6 +557,14 @@ for (const size of ["short", "small"])
         await page.waitForTimeout(60);
       }
     }
+    // Whatever the second button says, it says it on one line.
+    const long = await page.evaluate((words) => {
+      const b = document.querySelector('#acts [data-verb="use"]'), l = b.lastElementChild, was = l.textContent;
+      const bad = words.filter((w) => ((l.textContent = w), l.scrollWidth > b.clientWidth - 4 || l.offsetHeight > 26));
+      l.textContent = was;
+      return bad;
+    }, [...new Set(Object.values(m.ROOMS).flatMap((r) => Object.values(r.things)).flatMap((t) => [t.hand ?? "Use"].flat().map((h) => h.say ?? h)))]);
+    ok(!long.length, "every button's label fits it", long.join(", "));
     ok(!cut.length, `four things in his pockets, and the words still fit (worst ${worst}px)`, cut.join(" | "));
     await g.act("merle", "talk");
     const seen = await page.evaluate(() => {

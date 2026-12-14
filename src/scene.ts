@@ -518,6 +518,8 @@ export class Scene {
       },
       art: (svg, box) => then(raster(svg, box, this.scale)),
       follow: (where) => {
+        // A pan that finishes later would let go of him halfway across the floor.
+        this.cutPan();
         this.tracking = where;
         this.panTo = this.cam;
       },

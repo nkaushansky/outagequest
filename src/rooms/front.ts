@@ -27,7 +27,7 @@ const signIn: Step[] = [
   "The door clicks. You put on a sticker that says VISITOR, HERE TO SEE: MEL. You take a spare, because they're free.",
 ];
 const sign: Step[] = [
-  "There's a blank under HERE TO SEE. She'd like it filled in with a person.",
+  "There's a blank under HERE TO SEE. The speaker on the wall would like it to be a person.",
   { ask: [
     { say: "Brayden", do: [["loretta", "He's on television. He isn't seeing anybody. It's the lights."], "You cross it out."] },
     { say: "Walt", do: [["loretta", "Walt signed out nine days ago. He's the only one who ever does."], "So it has to be somebody who hasn't. You cross it out."] },
@@ -119,7 +119,7 @@ const front: Room = {
       lick: "You lick the air in its direction. Humid.",
     },
     van: {
-      name: "news van", also: ["channel 6", "van", "dish", "weather van"], stand: 176, hand: "Look inside",
+      name: "news van", also: ["channel 6", "van", "dish", "weather van"], stand: 176, hand: "Look in",
       look: "Channel 6 Weather. One van, one dish, one person. She drove.",
       use: "You look in the window. There's an umbrella, and another umbrella. She came ready for exactly one kind of cloud.",
       talk: "You say hello to the van. It's busy. It's sending a man in a suit to everybody with rabbit ears.",
@@ -142,7 +142,7 @@ const front: Room = {
       lick: [{ do: [{ scene: "bolt" }, { die: "bolt" }] }],
     },
     basin: {
-      name: "fountain basin", also: ["basin", "coins", "pool"], stand: 230, hand: "Take a coin",
+      name: "fountain basin", also: ["basin", "coins", "pool"], stand: 230, hand: "Take one",
       look: "Coins, at the bottom of a dry fountain. Most of them are wishes about the wifi.",
       use: "You pick up a coin, and put it back. Every one of these is somebody's support ticket.",
       talk: "You make a wish. You haven't got a coin on you, so it's more of a request.",
@@ -157,7 +157,7 @@ const front: Room = {
     },
     building: {
       name: "headquarters", also: ["building", "cumulonimbus", "wall", "hq"],
-      look: "Headquarters. They sell the cloud, and there isn't one window you could see it from.",
+      look: "Headquarters. They sell the cloud, and upstairs there isn't a single window you could see it from.",
       use: "You push on the building. One of you moves an inch. It's you.",
       talk: "You call up to it. There's no window for it to come to.",
       lick: "Concrete. You can taste the budget.",
@@ -229,7 +229,7 @@ const front: Room = {
       with: { ticket: "You clip the ticket to it, look at it, and take it back. It's not here to see anybody." },
     },
     stickers: {
-      name: "visitor stickers", also: ["stickers", "roll"], stand: 990, hand: "Take one",
+      name: "visitor stickers", also: ["stickers", "roll"], stand: 962, hand: "Take one",
       look: "A roll of stickers that say VISITOR. Nobody who works here is allowed to touch them.",
       use: [
         { if: "!visitor", do: [["loretta", "Sign the book first."]] },
@@ -240,7 +240,7 @@ const front: Room = {
       lick: "Glue. For a second there, your tongue's a visitor.",
     },
     reader: {
-      name: "badge reader", also: ["reader", "scanner"], stand: 1040, hand: "Swipe",
+      name: "badge reader", also: ["reader", "scanner"], stand: 1000, hand: "Swipe",
       look: "A badge reader. It's asking the cloud who everybody is. That's a lot to ask on a Tuesday.",
       use: [{ do: [{ sfx: "think" }, { check: [{ loop: [
         "You hold up your hand, hopefully. It has a think about your hand.",

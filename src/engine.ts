@@ -453,12 +453,15 @@ export class Engine {
   private async chat(id: string, topics: Choice[], me: number): Promise<void> {
     for (;;) {
       if (me !== this.turn || !this.present(id)) return;
-      const open = topics.map((c, i) => ({ c, key: `topic.${this.room.id}.${id}.${i}` })).filter(({ c }) => passes(c.if, this.state));
+      // New questions on top. The ones you've asked are underneath, in case you weren't listening.
+      const asked = (key: string) => Number(!!this.state.counts[key]);
+      const open = topics.map((c, i) => ({ c, key: `topic.${this.room.id}.${id}.${i}` })).filter(({ c }) => passes(c.if, this.state))
+        .sort((a, b) => asked(a.key) - asked(b.key));
       if (!open.length) return;
       this.save();
       this.chatting = true;
       this.scene.paused = true;
-      const n = await this.ui.pick([...open.map(({ c, key }) => ({ label: c.say, old: !!this.state.counts[key] })), { label: "Never mind.", bye: true }]);
+      const n = await this.ui.pick([...open.map(({ c, key }) => ({ label: c.say, old: !!asked(key) })), { label: "Never mind.", bye: true }]);
       if (me !== this.turn) return;
       this.chatting = false;
       const o = open[n];
@@ -627,7 +630,13 @@ export class Engine {
     const stay = await this.ui.note(END.title, [el("p", {}, END.text), el("dl", {},
       ...row("Tickets closed", `${this.state.tickets.size} of ${this.total}`),
       ...row("Ways you died", `${this.state.deaths.length} of ${Object.keys(DEATHS).length}`))], END.stay, END.leave);
+    // You go back to before the door. The work still counts.
+    const done = [...this.state.tickets];
     await this.back();
+    for (const t of done) this.state.tickets.add(t);
+    this.mark();
+    this.save();
+    this.ui.score(this.state.tickets.size, this.total, false);
     if (!stay) return this.onTitle();
     this.tune(true);
   }

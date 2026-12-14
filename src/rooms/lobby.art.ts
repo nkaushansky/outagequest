@@ -150,14 +150,14 @@ const tv = () => g("tv", path("M524,176 L508,154 M528,176 L546,152", "none", { s
   circ(552.7, 184, 2, PAPER, { s: 1.2 }) + circ(552.7, 191.5, 2, PAPER, { s: 1.2 }) + path("M551,199 h3.6 M551,203 h3.6 M551,207 h3.6", "none", { s: 1.4 }));
 
 /** Nine coffees, oldest on the left. He's been about to pick them up. */
-function cups(fewer = false): string {
+function cups(fewer = false, turned = false): string {
   let s = "";
   // Somebody took the oldest one. It left a ring.
   if (fewer) s += `<ellipse cx="667" cy="222" rx="5.4" ry="1.7" fill="none" stroke="#5a3320" stroke-width="1.5" opacity=".7"/>`;
   for (let i = fewer ? 1 : 0; i < 9; i++) {
     const x = n(667 + i * 13.8), old = 8 - i;
     s += at(x, 222, path("M-6.2,-18 H6.2 L4.8,0 Q0,1.5 -4.8,0Z", old > 5 ? "#e6d8bd" : old > 2 ? "#f3e7cf" : PAPER, { s: 1.7 }) + `<path d="M2.6,-17 H5.4 L4.2,-0.6 H2.2Z" fill="#c9a98c" opacity=".55"/>` +
-      `<g transform="translate(0,-5) scale(1,1.65)">${text("WALT", -0.2, 0, 3.1, "#2b3f7a", { align: "middle" })}</g>` +
+      (turned ? "" : `<g transform="translate(0,-5) scale(1,1.65)">${text("WALT", -0.2, 0, 3.1, "#2b3f7a", { align: "middle" })}</g>`) +
       circ(0, -18, 6.2, old > 5 ? "#7a5540" : "#3a1a12", { ry: 2, s: 1.5 }));
   }
   // The first one's grown a lid.
@@ -236,6 +236,21 @@ function ficus(): string {
   return g("ficus", s + path("M1016,262 h30 l-4,22 h-22z", "#37a597", { s: 2.4 }) + `<path d="M1036,263 h8.5 l-3.6,20 h-7z" fill="#2a7f75"/>` + rect(1013, 257, 36, 7, "#37a597", { s: 2.2 }));
 }
 
+/** The same plant, nine days of coffee later. */
+const LEAF = (x: number, y: number, r: number, c: string, k = 1) => at(x, y, path("M0,0 Q6,-5 14,0 Q6,5 0,0", c, { s: 1.6 }) + `<path d="M2,0 h8" stroke="${INK}" stroke-width=".8" opacity=".5"/>`, k, r);
+function perked(): string {
+  const G = "#7fb35a", D = "#4f8a4f", H = "#a5cf6a";
+  const trunk = "M1029,262 Q1026,244 1031,228 Q1034,212 1030,190 M1034,262 Q1037,244 1031,228 Q1028,212 1034,190";
+  let s = path(trunk, "none", { s: 5.4 }) + path(trunk, "none", { s: 2.6, sc: "#8f5a45" });
+  // Everything that can point up is pointing up.
+  s += path("M1012,208 Q998,200 1004,188 Q996,176 1008,168 Q1008,154 1021,155 Q1031,145 1042,154 Q1055,153 1056,167 Q1068,176 1059,188 Q1065,201 1051,208 Q1040,214 1031,208 Q1021,214 1012,208", D, { s: 2.4 });
+  s += `<path d="M1043,156 Q1054,156 1053,169 Q1064,177 1056,188 Q1061,199 1050,205 Q1040,186 1043,156" fill="#376b42" opacity=".75"/>`;
+  for (const [x, y, r, c, k] of [[1013, 206, -118, G], [1050, 206, -62, G], [1022, 208, -100, H], [1041, 208, -80, G], [1007, 189, -132, G], [1057, 189, -48, G], [1017, 190, -112, G], [1047, 190, -68, H], [1027, 194, -96, G], [1038, 194, -84, G], [1010, 171, -128, H], [1053, 171, -52, G], [1021, 173, -108, G], [1044, 173, -72, G], [1024, 157, -104, G], [1040, 157, -76, H]] as [number, number, number, string, number?][]) s += LEAF(x, y, r, c, k ?? 1);
+  return g("ficus", s + path("M1016,262 h30 l-4,22 h-22z", "#37a597", { s: 2.4 }) + `<path d="M1036,263 h8.5 l-3.6,20 h-7z" fill="#2a7f75"/>` + rect(1013, 257, 36, 7, "#37a597", { s: 2.2 }));
+}
+/** It's had more than its share. */
+export const buzzing = (): string => LEAF(0, 0, -90, "#c3e07a", 1.5);
+
 /** Nearly shut. The car's half a floor up and so is Dennis. */
 function elevator(v: View): string {
   const leaf = (x: number) => rect(x, 120, 38, 144, STEEL, { s: 2.4 }) + `<path d="M${x + 1.5},244 L${x + 36.5},168 V200 L${x + 1.5},263z M${x + 1.5},150 L${x + 20},121.5 h7 L${x + 1.5},164z" fill="#e6ebf6" opacity=".8"/>`;
@@ -268,7 +283,7 @@ function basement(v: View): string {
     const rail = "M1297,176 L1323,243 M1375,176 L1349,243";
     s += path(rail, "none", { s: 6 }) + path(rail, "none", { s: 2.8, sc: "#b5775a" });
     s += path("M1297,254 H1375 V263 H1297Z", "#8f5a45", { s: 2 }) + path("M1311,247 H1361 V254 H1311Z", "#4a2f3c", { s: 1.6 });
-    s += path("M1336,101 V138", "none", { s: 1.6, sc: "#8d82a8" }) + rect(1332.5, 137, 7, 7, "#4b4566", { s: 1.6 }) + path("M1333,144 q-6,6 -3,12 q6,6 12,0 q3,-6 -3,-12z", "#b9aed0", { s: 1.8 }) + path("M1333.5,151 l2.5,-3 l2.5,3", "none", { s: 1.2 });
+    s += path("M1336,101 V138", "none", { s: 1.6, sc: "#8d82a8" }) + (v.lit ? circ(1336, 152, 34, "#ffe9a0", { s: 0, x: 'opacity=".28"' }) + circ(1336, 152, 20, "#fff2c0", { s: 0, x: 'opacity=".4"' }) : "") + rect(1332.5, 137, 7, 7, "#4b4566", { s: 1.6 }) + path("M1333,144 q-6,6 -3,12 q6,6 12,0 q3,-6 -3,-12z", v.lit ? "#ffe27a" : "#b9aed0", { s: 1.8 }) + path("M1333.5,151 l2.5,-3 l2.5,3", "none", { s: 1.2 });
     // The back of it, and its knob.
     s += path("M1296,100 L1262,91 V273 L1296,264Z", "#7a4636", { s: 2.6 }) + path("M1290,108 L1268,103 V132 L1290,134Z M1290,146 L1268,145 V200 L1290,198Z M1290,210 L1268,212 V257 L1290,251Z", "#63382b", { s: 1.8 }) + circ(1266, 188, 4.4, "#ffd166", { s: 2, ry: 5 });
     return g("basement", s);
@@ -308,7 +323,7 @@ export const podium = (): string =>
 export function draw(v: View): string {
   let s = wall() + outdoors() + floor(v) + taillights(v) + glassWall() + swing() + exit();
   s += clocks() + hook() + directory() + stairs() + redwindow(v) + elevator(v) + alarm(v);
-  s += seat() + tv() + cups(v.fewer) + desk() + cord(v) + outlet(v) + ficus();
+  s += seat() + tv() + cups(v.fewer, v.turned) + desk() + cord(v) + outlet(v) + (v.fed ? perked() : ficus());
   s += sign() + basement(v) + banner(v) + monitor();
   return s;
 }
@@ -321,6 +336,7 @@ export const light = (v: View): string =>
   `<ellipse cx="1300" cy="170" rx="180" ry="190" fill="url(#lobbyTv)" opacity=".5"/>` +
   (v.calm ? "" : `<ellipse cx="1107" cy="94" rx="72" ry="66" fill="url(#glow)" opacity=".5"/>`) +
   (v.dark ? "" : `<ellipse cx="918" cy="54" rx="120" ry="92" fill="url(#glow)" opacity=".42"/>`) +
+  (v.lit ? `<ellipse cx="1336" cy="160" rx="120" ry="120" fill="url(#warm)"/><ellipse cx="1330" cy="300" rx="150" ry="46" fill="url(#warm)"/><path d="M1297,262 H1375 L1420,330 H1262Z" fill="#ffe9a0" opacity=".2"/>` : "") +
   (v.brake ? `<ellipse cx="336" cy="215" rx="62" ry="62" fill="url(#glow)" opacity=".7"/><ellipse cx="430" cy="215" rx="62" ry="62" fill="url(#glow)" opacity=".7"/><ellipse cx="460" cy="290" rx="190" ry="60" fill="url(#glow)" opacity=".7"/>` : "");
 
 export const fore = (): string =>

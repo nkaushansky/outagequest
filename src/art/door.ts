@@ -49,4 +49,4 @@ export function doorFront(q: number): string {
 /** PLEASE USE OTHER DOOR. It's laminated, so it's the law. Hangs from (0, 0). */
 export const otherDoor = (words: (s: string, x: number, y: number, size: number) => string): string =>
   path("M-17,8 L0,-6 L17,8", "none", { s: 1.6, sc: "#57506e" }) + rect(-29, 8, 58, 37, "#fffdf4", { s: 2.4, x: 'rx="3"' }) + rect(-26, 11, 52, 7.4, "#f2b632", { s: 0 }) +
-  words("PLEASE USE", 0, 27.6, 7.6) + words("OTHER DOOR", 0, 37.6, 7.6) + path("M-22,41 L-10,11 M14,41 L20,26", "none", { s: 2.4, sc: "#fff", x: 'opacity=".75"' });
+  path("M-19,17 L-15,12.4 M-13,17 L-9,12.4", "none", { s: 2, sc: "#fff", x: 'opacity=".8"' }) + words("PLEASE USE", 0, 28, 7.4) + words("OTHER DOOR", 0, 38, 7.4);

@@ -181,7 +181,7 @@ const second: Room = {
       lick: "Envelope glue. It's mostly other people's birthdays.",
     },
     form: {
-      name: "denied form", also: ["form", "expense report", "denied", "paper", "walts form"], stand: 390, hand: "Read",
+      name: "denied form", also: ["form", "expense report", "denied", "paper", "walts form"], stand: 432, hand: "Read",
       look: [{ seq: [
         [
           "Walt's slot is packed solid. There's one sheet sticking out, with a red stamp on it.",
@@ -221,7 +221,7 @@ const second: Room = {
     },
     window: {
       name: "window", also: ["poster", "picture of a window"], stand: 752, hand: "Open",
-      look: "The building hasn't got any windows, so they put up a poster of one. It says WINDOW, so you know what you're missing.",
+      look: "There aren't any windows up here, so they put up a poster of one. It says WINDOW, so you know what you're missing.",
       use: "You try to open it. The corner comes off the wall. You push the corner back on.",
       talk: "You say it looks nice out. Two people in line agree.",
       lick: "Glossy. It's always sunny, and it always will be.",
@@ -349,7 +349,7 @@ const second: Room = {
       with: bring6,
     },
     wrap: {
-      name: "laminated sign", also: ["sign", "wrap up sign", "please wrap up"], stand: 1345, hand: "Tap",
+      name: "laminated sign", also: ["sign", "wrap up sign", "please wrap up"], stand: 1290, hand: "Tap",
       look: [{ if: "wall_dark", say: "SOMEBODY WAITING? PLEASE WRAP UP. They did. It took eleven people and a hat." }, "SOMEBODY WAITING? PLEASE WRAP UP. It's a good rule. All it needs is a somebody."],
       use: [{ if: "has:rack", do: [{ check: bring }] }, { if: "wall_dark", say: "You tap it, with respect." }, { do: ["You tap the sign, and look at them through the glass.", ["meeting", "We'd love to. Is somebody waiting?"], "They look past you, at all the nobody."] }],
       talk: [{ if: "has:rack", do: [{ check: bring }] }, { if: "wall_dark", say: "You read it out loud to an empty room. It's the easiest meeting you've ever wrapped up." }, "You read it out loud, a bit louder than you need to. One of them nods, and writes it down."],

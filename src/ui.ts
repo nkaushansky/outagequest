@@ -20,6 +20,14 @@ const svg = (box: string, inner: string) => {
   return s.firstElementChild!;
 };
 
+/** Marks a box that's got more in it than you can see, so the bottom can fade. */
+function deep<E extends HTMLElement>(e: E): E {
+  const look = () => void e.classList.toggle("deeper", e.scrollHeight - e.clientHeight - e.scrollTop > 8);
+  e.addEventListener("scroll", look);
+  new ResizeObserver(look).observe(e);
+  return e;
+}
+
 const I = 'stroke="#150d24" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"';
 export const ICONS: Record<Verb | "menu" | "next", string> = {
   look: `<path d="M2,16 Q16,1 30,16 Q16,31 2,16Z" fill="#fff6ea" ${I}/><circle cx="16" cy="16" r="6.5" fill="#35c2ae" ${I}/><circle cx="16" cy="16" r="2.6" fill="#150d24"/>`,
@@ -46,8 +54,8 @@ export interface UICallbacks {
 
 export class UI {
   readonly stage = el("div", { id: "stage" });
-  private talk = el("div", { id: "talk" });
-  private box = el("div", { id: "box", role: "status", "aria-live": "polite", hidden: true });
+  private talk = deep(el("div", { id: "talk" }));
+  private box = deep(el("div", { id: "box", role: "status", "aria-live": "polite", hidden: true }));
   private hoverEl = el("div", { id: "hover", hidden: true });
   private acts = el("div", { id: "acts" });
   private bag = el("div", { id: "bag", role: "group", "aria-label": "In your pockets" });
@@ -163,6 +171,8 @@ export class UI {
     this.squeeze();
     this.talk.scrollTop = 0;
     this.box.scrollTop = 0;
+    this.talk.dispatchEvent(new Event("scroll"));
+    this.box.dispatchEvent(new Event("scroll"));
     return more ? new Promise((ok) => (this.go = ok)) : Promise.resolve();
   }
 
@@ -194,6 +204,8 @@ export class UI {
           ok(i);
         } }, o.label)));
       (this.box.querySelector(".said") ?? this.box).append(list);
+      this.talk.dispatchEvent(new Event("scroll"));
+      this.box.dispatchEvent(new Event("scroll"));
     });
   }
 
@@ -348,8 +360,8 @@ export class UI {
   }
 
   note(title: string, body: (Node | string)[], button: string, second?: string): Promise<boolean> {
-    return this.card<boolean>((close) => el("div", { class: "sheet end" }, el("h2", {}, title), ...body,
-      el("button", { class: "go", click: () => close(true) }, button), ...(second ? [el("button", { class: "quiet", click: () => close(false) }, second)] : [])), false);
+    return this.card<boolean>((close) => el("div", { class: "sheet end" }, el("h2", {}, title), deep(el("div", { class: "inner" }, ...body)),
+      el("div", { class: "keys" }, el("button", { class: "go", click: () => close(true) }, button), ...(second ? [el("button", { class: "quiet", click: () => close(false) }, second)] : []))), false);
   }
 
   /** Are you sure? */

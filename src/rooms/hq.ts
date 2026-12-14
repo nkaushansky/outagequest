@@ -26,7 +26,8 @@ export const takeSign: Entry[] = [
 export const ACROSS = "You hold it up to the glass. She films about a third of it at a time.";
 export const THUMBS = "You hold it up to the glass. He gives it a thumbs up, and goes around, and gives it another one.";
 export const aWordATime: Step[] = [
-  "You hold it up to the glass. He reads a word of it every time he goes by.",
-  ["brayden", "'What. If. Walt.'"], ["brayden", "That's a great name."],
+  "You hold it up to the glass. She reads a bit more of it every time she goes by.",
+  ["gail", "Sir, this says you were warned"], "They go around.", ["gail", "six years ago."],
+  ["brayden", "And we take every warning"], "They go around.", ["brayden", "very, very seriously."],
   { ticket: "press" },
 ];

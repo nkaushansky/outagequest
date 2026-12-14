@@ -121,6 +121,8 @@ button { cursor: pointer; border: 0; background: none; -webkit-tap-highlight-col
 .sheet p { margin: 0 0 14px; }
 .go { display: inline-block; min-height: 48px; padding: 10px 18px; background: #b3202c; color: #fff; font-weight: 700; border-radius: 8px; }
 @media (hover: hover) { .go:hover { background: #d02a38; } }
+/* There's more down there. */
+.deeper:has(.picks), .inner.deeper { -webkit-mask-image: linear-gradient(#000 calc(100% - 46px), rgba(0, 0, 0, .12)); mask-image: linear-gradient(#000 calc(100% - 46px), rgba(0, 0, 0, .12)); }
 .quiet { min-height: 48px; padding: 10px 12px; color: #5b4a63; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
 .count { color: #6b5873; font-size: 16px; }
 .menu { display: grid; gap: 8px; }
@@ -155,7 +157,8 @@ button { cursor: pointer; border: 0; background: none; -webkit-tap-highlight-col
 }
 #title.leave { opacity: 0; transition: opacity .5s; }
 
-.end { text-align: left; }
+.end { text-align: left; display: flex; flex-direction: column; max-height: calc(100vh - 44px); max-height: calc(100dvh - 44px); }
+.end .inner { flex: 0 1 auto; min-height: 0; overflow-y: auto; } .end .keys { flex: 0 0 auto; padding-top: 10px; }
 .end dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin: 0 0 16px; font-variant-numeric: tabular-nums; }
 .end dd { margin: 0; font-weight: 700; text-align: right; }
 #focus small { display: block; font: 400 14px/1.2 var(--body); color: var(--soft); margin-top: 3px; }

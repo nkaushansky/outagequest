@@ -192,7 +192,7 @@ const street: Room = {
       with: { ticket: "You hold out the ticket. The pigeon reads the priority, and decides to walk." },
     },
     table: {
-      name: "yard sale", also: ["table", "lamp", "old tv", "old television"], stand: 216, hand: "Try the lamp",
+      name: "yard sale", also: ["table", "lamp", "old tv", "old television"], stand: 216, hand: "Try lamp",
       look: "A yard sale with nobody running it. There's a lamp, an old television, and a jar for the money.",
       use: [
         { if: "lamp_on", do: [{ clear: "lamp_on" }, { sfx: "off" }, "You turn the lamp off. It doesn't ask you why you're leaving."] },

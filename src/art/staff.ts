@@ -146,7 +146,7 @@ const shades = (x: number, y: number, r = 0) => at(x, y, path("M-18,-5 H18 L17,2
 
 // ---- Loretta. Front desk. Thirty-one years. ----------------------------------------
 
-export function loretta(o: { talk?: boolean; blink?: boolean; up?: boolean } = {}): string {
+export function loretta(o: { talk?: boolean; blink?: boolean; up?: boolean; done?: boolean } = {}): string {
   const C = DARK, silver = "#d9d6e4", dim = "#aaa5c0", wool = "#dba233", woolDk = "#a97322", navy = "#2f3f74";
   let t = path("M-42,44 Q-43,3 -15,-7 L15,-7 Q43,3 42,44Z", wool, { s: 2.6 }) + flat("M22,-3 Q41,5 40.6,42.6 H27 Q33,16 22,-3Z", woolDk);
   t += lines("M-31,44 Q-32,30 -28,22 M31,44 Q32,30 28,22", 2.2);
@@ -166,7 +166,7 @@ export function loretta(o: { talk?: boolean; blink?: boolean; up?: boolean } = {
     brows: o.up ? "M-15,-50.6 q6,-4 12,-1.4 M4,-53 q6,-5 12,-.6" : "M-14,-47.6 q6,-2.6 11,.2 M4,-47.4 q6,-2.8 11,.2",
     over: lines("M-13,-21 q-2,3 -.4,5 M15,-22 q1.6,3 .2,5", 1.5, C[2]) + chain(INK, o.up ? -1.4 : 2.6) + chain("#ffc94f", o.up ? -1.4 : 2.6) + lens(-8.6) + lens(9.8) + lines("M-1.6,-31.4 q2.2,-2 4.4,0", 2) + circ(-19.4, -30, 2.4, "#ffc94f", { s: 1.3 }) + circ(19.4, -30, 2.4, "#c98a2a", { s: 1.3 }) }), 1, o.up ? 0 : -3);
   // Seven across.
-  const pen = (x: number, y: number, r: number) => at(x, y, path("M-1.8,-17 H1.8 V11 L0,15 L-1.8,11Z", "#b3202c", { s: 1.6 }) + lines("M2.6,-14 v8", 1.6, "#ffc94f"), 1, r);
+  const pen = (x: number, y: number, r: number) => o.done ? "" : at(x, y, path("M-1.8,-17 H1.8 V11 L0,15 L-1.8,11Z", "#b3202c", { s: 1.6 }) + lines("M2.6,-14 v8", 1.6, "#ffc94f"), 1, r);
   t += o.up ? pen(-19, 24, 6) + fist(-18, 35, -22, C[0]) : pen(-10, 30, 42) + fist(-17, 36.6, 8, C[0]);
   return t + path("M-41.6,27 Q-44,44 -35,44 L-23,42.6 L-24,30.6 L-33,30", wool, { s: 2.4 });
 }
