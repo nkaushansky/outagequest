@@ -11,8 +11,9 @@ const MAX_WORDS = 42;
 
 export async function content() {
   const dir = mkdtempSync(join(tmpdir(), "oq-"));
-  await build({ logLevel: "error", configFile: false, build: { outDir: dir, minify: false, lib: { entry: new URL("../../src/story.ts", import.meta.url).pathname, formats: ["es"], fileName: () => "m.mjs" } } });
-  return import(pathToFileURL(join(dir, "m.mjs")).href);
+  await build({ logLevel: "error", configFile: false, build: { outDir: dir, minify: false, lib: { entry: ["story", "parser"].map((f) => new URL(`../../src/${f}.ts`, import.meta.url).pathname), formats: ["es"], fileName: (_f, name) => `${name}.mjs` } } });
+  const [story, parser] = await Promise.all(["story", "parser"].map((f) => import(pathToFileURL(join(dir, `${f}.mjs`)).href)));
+  return { ...story, norm: parser.norm };
 }
 
 export async function check(say) {
@@ -88,6 +89,13 @@ export async function check(say) {
     for (const v of [{}, Object.fromEntries(flags.map((f) => [f, true])), ...flags.map((f) => ({ [f]: true }))])
       for (const [, id] of room.draw(v).matchAll(/<g id="([^"]+)"/g)) drawn.add(id.split("~")[0]);
     for (const id of drawn) if (!room.things[id]) bad.push(`${rid}: "${id}" is drawn but says nothing`);
+    // Two things answering to one word means one of them can't be typed. Fine
+    // if they're never there together, or if it's a word for lots of things.
+    const heard = new Map();
+    for (const [id, t] of Object.entries(room.things)) for (const w of new Set([t.name, ...(t.also ?? [])].map((w) => m.norm(w).join(" ")))) {
+      if (heard.has(w) && !t.if && !room.things[heard.get(w)].if) bad.push(`${rid}: "${w}" is both ${heard.get(w)} and ${id}`);
+      heard.set(w, id);
+    }
     for (const [id, t] of Object.entries(room.things)) {
       things++;
       const at = `${rid}.${id}`;

@@ -409,6 +409,18 @@ export class Scene {
 
   /** Resolves true on arrival, false if something else came up. */
   walkTo(x: number, y?: number): Promise<boolean> {
+    this.cutPan();
+    return this.march(x, y);
+  }
+
+  /** He's off. Whatever the camera was still drifting back from, it's done. */
+  private cutPan(): void {
+    const p = this.panning;
+    this.panning = this.panTo = null;
+    p?.ok();
+  }
+
+  private march(x: number, y?: number): Promise<boolean> {
     const f = this.room!.floor;
     const m = this.mel;
     this.arrive?.(false);
@@ -489,7 +501,7 @@ export class Scene {
       moveMel: (x, y) => Object.assign(this.mel, { x, y, tx: x, ty: y }),
       walkMel: (x, y) => {
         const cam = this.panTo;
-        const p = this.walkTo(x, y);
+        const p = this.march(x, y);
         this.panTo = cam ?? this.cam;
         return then(p.then(() => {}));
       },
@@ -509,7 +521,7 @@ export class Scene {
         this.tracking = where;
         this.panTo = this.cam;
       },
-      pan: (x, ms) => then(new Promise<void>((ok) => (this.panning = { from: this.cam, to: this.clampCam(x - this.vw / 2), t0: performance.now(), ms, ok }))),
+      pan: (x, ms) => then(new Promise<void>((ok) => (this.panning = { from: this.cam, to: this.clampCam(x - this.vw / 2), t0: performance.now(), ms: this.still ? 30 : ms, ok }))),
     };
   }
 
@@ -536,7 +548,7 @@ export class Scene {
       m.tx = Math.max(f.x0, Math.min(f.x1, m.x + steer * 14));
       m.ty = Math.max(f.y0, Math.min(f.y1, m.y + rise * 5));
       m.pose = "";
-      this.panTo = null;
+      this.cutPan();
     }
     const dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy);
     if (d > 1) {

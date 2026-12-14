@@ -13,7 +13,7 @@ export const hangSign: Step[] = [
 ];
 export const takeSign: Entry[] = [
   { if: "!trip_door", do: [
-    ["loretta", "Leave that where it is. Walt oiled that door. One push, and it goes till lunch."],
+    ["loretta", "Leave that where it is. It's up there on account of March."],
     { set: "oiled" }, "You leave it where it is.",
   ] },
   { do: [
@@ -22,10 +22,11 @@ export const takeSign: Entry[] = [
   ] },
 ];
 
-export const brake: Step[] = [
-  ["merle", "You want my foot on the brake. I'm parked."],
-  "You tell him it's so a man will come out and talk to it.",
-  ["merle", "Huh."],
-  { set: "brake_on" }, { sfx: "clunk" }, { ticket: "brake" },
-  "Two red lights come on. The dog puts a paw on Merle's boot, to help.",
+/** Things you can show somebody through the glass, while they're going past it. */
+export const ACROSS = "You hold it up to the glass. She films about a third of it at a time.";
+export const THUMBS = "You hold it up to the glass. He gives it a thumbs up, and goes around, and gives it another one.";
+export const aWordATime: Step[] = [
+  "You hold it up to the glass. He reads a word of it every time he goes by.",
+  ["brayden", "'What. If. Walt.'"], ["brayden", "That's a great name."],
+  { ticket: "press" },
 ];

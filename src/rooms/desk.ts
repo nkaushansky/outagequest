@@ -18,7 +18,7 @@ const LETTER: Doc = {
 
 /** She's eight feet away. Neither of them's going to bring it up. */
 const fixed: Step[] = [
-  "You hear it twice. Once down the phone, and once from the other side of the room. Click. Then a second click.",
+  "It's the clearest call you've ever been on. She's eight feet away. Click. Then a second click.",
   { set: "heater_on" }, { sfx: "on" },
   ["noreen", "Oh! Oh, it's GLOWING. You're a genius."],
   "She turns around to tell somebody. That's you.",
@@ -48,12 +48,12 @@ const callHer: Entry[] = [
     "Eight feet behind you, somebody sits up very straight.",
     ["noreen", "IT? Is that YOU?"],
     { ask: [
-      { say: "Help desk. What seems to be the trouble?", do: [
+      { say: "IT. What seems to be the trouble?", do: [
         ["noreen", "Oh, thank goodness. It's my heater. It's been out since 6:47, and I don't want to make a fuss."],
         ["noreen", "You sound so close."],
         diagnose(["ticket", "plug"]),
       ] },
-      { say: "This is Mel.", do: [["noreen", "Who? Oh. Sorry, you've got the wrong number."], ...hangUp, "She hangs up on you. You can hear it twice."] },
+      { say: "This is Mel.", do: [["noreen", "Who? Oh. Sorry, you've got the wrong number."], ...hangUp, "She hangs up on you. You hear it with your other ear."] },
       { say: "I need the basement key.", do: [["noreen", "Well, you'd have to ask IT."], ...hangUp, "She hangs up. She'd sounded so happy for a second there."] },
       { say: "Hang up.", do: [...hangUp, ["noreen", "Hello? ...He must've got another call."]] },
     ] },
@@ -76,10 +76,11 @@ const topics: Choice[] = [
     "She's wearing two coats. You can see her breath. The board behind her says zero.",
   ] },
   { say: "Could I have what's on that desk?", if: ["!is_it", "env_seen"], do: [["noreen", "That's IT's mail. I can't give it out. I'd have to hear it from him."]] },
-  { say: "Have there been a lot of calls today?", do: [["noreen", "Not one! It's been wonderful."], ["noreen", "I did think that was odd."]] },
+  { say: "Have there been a lot of calls today?", if: "is_it", do: [["noreen", "Just the one. It was wonderful."]] },
+  { say: "Have there been a lot of calls today?", if: "!is_it", do: [["noreen", "Not one! It's been wonderful."], ["noreen", "I did think that was odd."]] },
   { say: "You closed my ticket.", if: "env_taken", do: [
     ["noreen", "You get four minutes a ticket. I read yours for three and a half."],
-    ["noreen", "I went to see Walt. I put you down as backup. Then I had thirty seconds left, and there's no box for 'he's right.'"],
+    ["noreen", "There's no box for 'he's right.' So I closed it, and I went down to see Walt on my lunch."],
     { ticket: "t417" },
     "Six years you've been mad at four minutes. You're going to need something else to think about in the shower.",
   ] },
@@ -95,11 +96,11 @@ const desk: Room = {
   music: [{ if: "heater_on", play: "warm" }, { play: "upstairs" }],
   view: { warm: "heater_on", next: "next", noEnvelope: "env_taken", calling: "calling", offHook: "calling", turned: "is_it", worn: "worn", sticker: "sticker_on" },
   ways: { out: "door", back: "door", left: "door" },
-  survey: [{ if: "heater_on", say: "The help desk. It's warm, there are two of you, and there's a one on the board." }, "The help desk. There's one person, two desks, and a lot of room for growth."],
+  survey: [{ if: "next", say: "The help desk. It's warm, there are two of you, and there's a one on the board." }, { if: "heater_on", say: "The help desk. It's warm, and there are two of you." }, "The help desk. There's one person, two desks, and a lot of room for growth."],
   enter: [
     { if: "!desk_seen", do: [
       { set: "desk_seen" },
-      "The help desk. You've talked to this room every day for nine years. You'd pictured a ceiling.",
+      "The help desk. You've talked to this room every day for nine years. You'd always pictured more people.",
       "There are two desks, back to back. One's got Noreen at it. The other one's got a lamp on, and a sign that says IT.",
     ] },
   ],
@@ -116,7 +117,7 @@ const desk: Room = {
   things: {
     door: {
       name: "door", also: ["way out", "exit", "second floor"], stand: 84, hand: "Leave",
-      look: "The way out. From in here, the glass says KSED PLEH. It's had you down as that for years.",
+      look: "The way out. From in here, the glass says KSED PLEH. It's the noise you make on Fridays.",
       use: [{ do: [{ go: "second", x: 276 }] }],
       talk: "You tell the door you're just looking.",
       lick: "Frosted glass. It isn't frosting.",
@@ -135,10 +136,10 @@ const desk: Room = {
     },
     numbers: {
       name: "number machine", also: ["take a number", "ticket machine", "number", "dispenser"], stand: 150, hand: "Take a number",
-      look: "TAKE A NUMBER. The little paper tongue's sticking out. The sign over it says 000416.",
+      look: [{ if: "next", say: "TAKE A NUMBER. The little paper tongue's sticking out. The sign over it says 000417. It only took six years to get to you." }, "TAKE A NUMBER. The little paper tongue's sticking out. The sign over it says 000416."],
       use: [{ seq: [
         ["You take a number. It's 88,214.", ["noreen", "It shouldn't be long."]],
-        "You take another one. It's 88,215. You've been overtaken by yourself.",
+        "You take another one. It's 88,215. You let yourself go first.",
         "You leave it alone. You've already got two people ahead of you, and you're both of them.",
       ] }],
       talk: "You tell the machine it's sticking its tongue out at you. It can't help it. It's how it's made.",
@@ -160,7 +161,7 @@ const desk: Room = {
         { if: "is_it", say: "Noreen. She's down to one coat. She keeps looking at you, and then about six inches above you." },
         "Noreen, on the help desk. She's got two coats on, one over the other, and she's facing the other way from the only lamp.",
       ],
-      use: [{ if: "is_it", say: "You wave. She waves back, and then she writes down that she did." }, "You wave. She waves back with a fingerless glove. You'd forgotten how many fingers it leaves you."],
+      use: [{ if: "is_it", say: "You wave. She waves back, and then she writes down that she did." }, "You wave. She waves back in a fingerless glove, and then puts the fingers away again."],
       talk: [
         { if: "is_it", seq: [[["noreen", "It's so nice to put a face to the hold music."]], [["noreen", "You really do sound just like yourself."]]] },
         { seq: [[["noreen", "Help desk! Have you got a number?"], "You know that voice. It's told you your call was important about four thousand times. It was always true."], [["noreen", "I'm sorry, I can't really talk. I'm expecting IT."]]] },
@@ -170,8 +171,8 @@ const desk: Room = {
         ticket: [
           { if: "env_taken", do: [
             ["noreen", "That's the one."],
-            ["noreen", "You get four minutes a ticket. I read yours for three and a half. Then I went and put you down as his backup."],
-            ["noreen", "There's no box for 'he's right.'"],
+            ["noreen", "You get four minutes a ticket. I read yours for three and a half, and there's no box for 'he's right.'"],
+            ["noreen", "So I closed it, and I went down to see Walt on my lunch."],
             { ticket: "t417" },
           ] },
           { if: "is_it", do: [["noreen", "I remember that one. Check your mail."]] },
@@ -187,7 +188,7 @@ const desk: Room = {
     },
     hphone: {
       name: "Noreen's phone", also: ["noreens phone", "her phone"], stand: 372, hand: "Pick up",
-      look: "Her phone. It's dead, and it's very clean. She's got one hand near it, in case.",
+      look: "Her phone. It's dead, and very clean. One button's worn down to nothing. She's got a hand near it, in case.",
       use: [{ if: "is_it", do: [["noreen", "Who are you calling? You're right here."]] }, { do: [["noreen", "Could you not? I'm expecting IT."]] }],
       talk: "You say hello to the phone. It isn't the one for that.",
       lick: [{ do: [["noreen", "That's going to need a wipe."], "She's already got one out."] }],
@@ -195,7 +196,7 @@ const desk: Room = {
     heater: {
       name: "space heater", also: ["heater", "folder", "warning light"], stand: 210, hand: [{ if: "heater_on", say: "Warm hands at" }, { say: "Turn on" }],
       look: [
-        { if: "heater_on", say: "It's glowing. The whole room's got a bit kinder. So has she." },
+        { if: "heater_on", say: "It's glowing. One of the coats has come off. The other one's waiting to be sure." },
         { do: [{ set: "heater_seen" }, "An old space heater, and it's cold. There's a folder propped up in front of its warning light, so it can't be warning anybody."] },
       ],
       use: [
@@ -208,7 +209,7 @@ const desk: Room = {
     lamp: {
       name: "desk lamp", also: ["lamp", "light"], stand: 460, hand: "Switch off",
       look: [
-        { if: "is_it", say: "It's been on for nine years. Loretta leaves it on for Mel. Noreen thinks IT leaves it on for her. They're both right." },
+        { if: "is_it", say: "You look under the shade. There's a tag: LEAVE ON FOR MEL. FRONT DESK. Noreen thinks IT leaves it on for her. You turn the tag back around." },
         "A brass lamp, on a desk with nobody at it. Somebody's left a light on.",
       ],
       use: [{ if: "is_it", say: "You reach for the switch. Then you see how far the light goes. It goes right to the edge of her keyboard. You leave it on." }, { do: [["noreen", "Leave that, please. IT leaves it on for me."], "You can't remember doing that."] }],
@@ -226,10 +227,10 @@ const desk: Room = {
       lick: "Lemon. Somebody's been dusting it every week.",
     },
     myphone: {
-      name: "IT's phone", also: ["phone", "my phone", "its phone", "telephone"], stand: 504, hand: "Pick up",
+      name: "IT's phone", also: ["phone", "my phone", "its phone", "telephone", "call noreen", "call her"], stand: 504, hand: "Pick up",
       look: [
         { if: "is_it", say: "Your phone. It's dead, and it's the best call it's ever had." },
-        "IT's phone. It's dead, like all of them. It's got one button on it that's worn right down, and it isn't on this end.",
+        "IT's phone. It's like new. Over on Noreen's phone, the button marked IT is worn right down.",
       ],
       use: callHer,
       talk: callHer,
@@ -252,10 +253,10 @@ const desk: Room = {
         { if: "env_taken", say: "You read one. It's about the memo under it. You put it back, and square up the edges, and that's the filing done." },
         { if: "!is_it", do: [{ set: "env_seen" }, ["noreen", "That's IT's."], "You say that's you.", ["noreen", "IT's taller."]] },
         { do: [
-          { set: "env_taken" }, { sfx: "paper" },
+          { set: "env_taken" }, { give: "key" }, { sfx: "paper" },
           "You slide it out from under the memos. It's been sitting here for six years, one flight of stairs up from a hook that says ASK IT.",
           { doc: LETTER },
-          { give: "key" }, { ticket: "key" },
+          { ticket: "key" },
           "There's a key in the bottom, on a paper tag. It says WALT, OR IT.",
           ["noreen", "You didn't say so. So, thank you."],
           "You've been Walt's backup for six years. You like to think you've done a good job.",
@@ -268,7 +269,7 @@ const desk: Room = {
       lick: [{ do: [["noreen", "That's a federal... is that federal? It's at least a form."]] }],
     },
     mychair: {
-      name: "chair in a bag", also: ["its chair", "my chair", "plastic", "plastic bag", "bag"], stand: 500, hand: "Unwrap",
+      name: "chair in a bag", also: ["its chair", "plastic", "plastic bag", "bag"], stand: 500, hand: "Unwrap",
       look: [{ if: "is_it", say: "Your chair, still in the bag it came in. It's the only thing in IT that's never had a problem." }, "IT's chair. It's still in the plastic, with a knot in the top. She's been keeping it fresh."],
       use: [{ if: "is_it", say: "You get as far as the knot. She tied it nine years ago, and she meant it." }, { do: [["noreen", "He'll want to do that himself."]] }],
       talk: "You ask the chair if it can breathe in there. It squeaks.",

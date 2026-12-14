@@ -113,7 +113,7 @@ const street: Room = {
     noTag: "tag_taken", noBanner: "banner_taken", pumped: "pumped",
     adBoat: "ad_boat", adTag: "ad_tag", adLast: "ad_last", delivered: "robot_done", lamp: "lamp_on", quarter: "jar_paid",
   },
-  ways: { left: "home", back: "home", right: "truck", out: "truck" },
+  ways: { in: "home", left: "home", back: "home", right: "truck", out: "truck" },
   survey: "Main Street, in the town of Uptime. Population 2,114, all of them wondering if it's just them.",
   enter: [
     { if: "!street_seen", do: [

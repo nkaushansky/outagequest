@@ -150,16 +150,18 @@ const tv = () => g("tv", path("M524,176 L508,154 M528,176 L546,152", "none", { s
   circ(552.7, 184, 2, PAPER, { s: 1.2 }) + circ(552.7, 191.5, 2, PAPER, { s: 1.2 }) + path("M551,199 h3.6 M551,203 h3.6 M551,207 h3.6", "none", { s: 1.4 }));
 
 /** Nine coffees, oldest on the left. He's been about to pick them up. */
-function cups(): string {
+function cups(fewer = false): string {
   let s = "";
-  for (let i = 0; i < 9; i++) {
+  // Somebody took the oldest one. It left a ring.
+  if (fewer) s += `<ellipse cx="667" cy="222" rx="5.4" ry="1.7" fill="none" stroke="#5a3320" stroke-width="1.5" opacity=".7"/>`;
+  for (let i = fewer ? 1 : 0; i < 9; i++) {
     const x = n(667 + i * 13.8), old = 8 - i;
     s += at(x, 222, path("M-6.2,-18 H6.2 L4.8,0 Q0,1.5 -4.8,0Z", old > 5 ? "#e6d8bd" : old > 2 ? "#f3e7cf" : PAPER, { s: 1.7 }) + `<path d="M2.6,-17 H5.4 L4.2,-0.6 H2.2Z" fill="#c9a98c" opacity=".55"/>` +
       `<g transform="translate(0,-5) scale(1,1.65)">${text("WALT", -0.2, 0, 3.1, "#2b3f7a", { align: "middle" })}</g>` +
       circ(0, -18, 6.2, old > 5 ? "#7a5540" : "#3a1a12", { ry: 2, s: 1.5 }));
   }
   // The first one's grown a lid.
-  s += path("M662.4,203.6 q2,-1.6 4,-.4 t5,-.6", "none", { s: 1.3, sc: "#d9b79a" });
+  if (!fewer) s += path("M662.4,203.6 q2,-1.6 4,-.4 t5,-.6", "none", { s: 1.3, sc: "#d9b79a" });
   s += path("M774,198 q-4,-4 0,-8 t0,-8 M780,199 q-4,-4 0,-8 t0,-7", "none", { s: 2.2, sc: "#fff", x: 'opacity=".75"' });
   return g("cups", s);
 }
@@ -306,7 +308,7 @@ export const podium = (): string =>
 export function draw(v: View): string {
   let s = wall() + outdoors() + floor(v) + taillights(v) + glassWall() + swing() + exit();
   s += clocks() + hook() + directory() + stairs() + redwindow(v) + elevator(v) + alarm(v);
-  s += seat() + tv() + cups() + desk() + cord(v) + outlet(v) + ficus();
+  s += seat() + tv() + cups(v.fewer) + desk() + cord(v) + outlet(v) + ficus();
   s += sign() + basement(v) + banner(v) + monitor();
   return s;
 }

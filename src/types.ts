@@ -65,7 +65,7 @@ export interface Thing {
   /** Only here while this passes. */
   if?: Cond;
   /** Where Mel stands to touch it (x). Defaults to near where you tapped. */
-  stand?: number;
+  stand?: number | { if?: Cond; at: number }[];
   /** Label for the hand button. Default "Use". First one that fits. */
   hand?: string | { if?: Cond; say: string }[];
   person?: boolean;

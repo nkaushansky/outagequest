@@ -78,7 +78,7 @@ const bring: Entry[] = [
     { check: [{ if: "vest_rack", do: [["second", "He does. He's the INCIDENT COMMANDER."]] }, { do: [["second", "He does."]] }] },
     ["meeting", "So sorry. We were just wrapping up."],
     { lose: "rack" }, { set: "room_empty" },
-    "They come out, see a line, and get in the back of it. It isn't a decision. It's more of a reflex.",
+    "They come out, see a line, and get in the back of it without breaking stride.",
     "Behind them, the sensor looks around for ten seconds. There's nobody to look at.",
     { set: "wall_dark" }, { sfx: "off" }, { ticket: "meeting" },
     "The whole red wall goes out, all at once. Somebody in line says 'oh, that's nice.'",
@@ -88,7 +88,7 @@ const bring6: Record<string, Entry[]> = { rack: bring };
 
 const meetingTopics: Choice[] = [
   { say: "When does this end?", do: [["meeting", "Oh, they don't END. They get replaced."], ["meeting", "This was the seven o'clock. Then we turned up, and now it's us."]] },
-  { say: "Could I have the room?", do: [
+  { say: "Could I have the room?", if: "!has:rack", do: [
     { set: "room_asked" },
     ["meeting", "Is somebody waiting?"],
     "You say you are.",
@@ -131,7 +131,7 @@ const second: Room = {
   enter: [
     { if: "!two_seen", do: [
       { set: "two_seen" },
-      "The second floor. It's full of people, and every desk's empty. There's an app that says who sits where, and the app's down.",
+      "The second floor. Every desk's empty, and everybody's on their feet. It looks like a fire drill that lost interest.",
       "Everybody looks around when you come in. You aren't who they're waiting for. They're very nice about it.",
     ] },
   ],
@@ -139,7 +139,7 @@ const second: Room = {
   things: {
     stairs: {
       name: "stairs", also: ["lobby", "downstairs", "down"], stand: 104, hand: "Go down",
-      look: "The stairs, down to the lobby. They don't go any further than that, if you ask them.",
+      look: "The stairs, down to the lobby. They stop there. Officially, so does the building.",
       use: [
         { if: "has:rack", say: "You get it to the top step. Six people look down the stairs, and then at you. You turn the whole thing around." },
         { do: [{ go: "lobby", x: 900 }] },
@@ -166,7 +166,7 @@ const second: Room = {
         { if: "has:rack", say: "He won't fit through with his hat on, and it doesn't feel like your place to take it off." },
         { do: [{ go: "helpdesk" }] },
       ],
-      talk: [{ do: [["noreen", "Take a number!"]] }],
+      talk: [{ if: "is_it", do: [["noreen", "It's open! You don't need a number. You ARE the number."]] }, { do: [["noreen", "Take a number!"]] }],
       lick: "Wood, and a bit of somebody's nervous knocking.",
       with: { rack: tow("He won't fit through with his hat on, and it doesn't feel like your place to take it off.") },
     },
@@ -234,10 +234,10 @@ const second: Room = {
         { if: "wall_dark", say: "Eleven people, in line, behind a coat rack. Five of them have just come from a meeting, so they're used to it." },
         "Six people in line. They're not in front of anything. They've just got somebody in front of them.",
       ],
-      use: "You get in the back. It's nice. There's a moment where everything's somebody else's problem. Then you remember it's yours.",
+      use: [{ if: "has:rack", say: "You can't get in the back. You've got the front." }, "You get in the back. It's nice. There's a moment where everything's somebody else's problem. Then you remember it's yours."],
       talk: [
-        { if: "has:rack", seq: [[["second", "We're MOVING."], "He says it over his shoulder. It goes all the way down the line, like a present."], [["second", "He knows where he's going. You can tell."]]] },
-        { seq: [[["second", "Back of the line's back there, friend."]], [["second", "Any minute now."]]] },
+        { if: "has:rack", seq: [[["second", "We're MOVING."], "It goes down the line, one shoulder at a time. Near the back, somebody has to sit down."], [["second", "He knows where he's going. You can tell."]]] },
+        { seq: [[["second", "Back of the line's back there, friend."]], [["second", "It's moving. You have to know what to look for."]]] },
       ],
       topics: lineTopics,
       with: {
@@ -257,6 +257,7 @@ const second: Room = {
         { if: "has:rack", say: "He's lighter than he looks. It's all coat." },
         { if: ["vest_rack", "wall_dark"], say: "The INCIDENT COMMANDER. There hasn't been one complaint about him." },
         { if: "vest_rack", say: "The INCIDENT COMMANDER. He's calm, he listens, and he hasn't made anything worse." },
+        { if: "wall_dark", say: "The man at the front. He's cleared a whole meeting, and he hasn't said one word about it." },
         { do: [{ set: "rack_seen" }, "The man at the front hasn't moved all morning. He's got a good coat, a good hat, and three wooden feet."] },
       ],
       use: [
@@ -267,7 +268,7 @@ const second: Room = {
           "You pick up the coat rack, and take a step. So does everybody else.",
         ] },
       ],
-      talk: [{ do: [{ set: "rack_seen" }, "You say excuse me to the man in front. Then you see his feet. You've already said it, so you wait a second, to be polite."] }],
+      talk: [{ if: "has:rack", say: "You ask him if he's comfortable up there. Six people wait to hear." }, { if: "rack_seen", say: "You say excuse me. You know what he is now. It still feels rude not to." }, { do: [{ set: "rack_seen" }, "You say excuse me to the man in front. Then you see his feet. You've already said it, so you wait a second, to be polite."] }],
       lick: "Wool, rain, a little mothball. Somebody left this here a long time ago, and it's done very well for itself.",
       with: {
         vest: [{ do: [
@@ -287,16 +288,16 @@ const second: Room = {
         { if: "wall_dark", say: "The war room, with nobody in it. The sign under the paper says SYNERGY 4. It's lovely and dark. You can hear the chairs relaxing." },
         "WAR ROOM. It's on a piece of paper, taped over SYNERGY 4. There's a wall of forty dashboards in there, and they're all red. You can feel it on your face.",
       ],
-      use: [{ if: "wall_dark", say: "You knock on the glass, to enjoy it. There's no answer." }, { do: ["You knock on the glass.", { check: atTheGlass }] }],
-      talk: [{ if: "wall_dark", say: "You say hello. It echoes. It's the best meeting anybody's had in there." }, { do: [{ check: atTheGlass }] }],
+      use: [{ if: "has:rack", do: [{ check: bring }] }, { if: "wall_dark", say: "You knock on the glass, to enjoy it. There's no answer." }, { do: ["You knock on the glass.", { check: atTheGlass }] }],
+      talk: [{ if: "has:rack", do: [{ check: bring }] }, { if: "wall_dark", say: "You say hello. It echoes. It's the best meeting anybody's had in there." }, { do: [{ check: atTheGlass }] }],
       lick: [{ if: "wall_dark", say: "Cool glass. It's a big improvement." }, "Warm glass. You come away a little bit sunburned."],
-      with: { ...bring6, ticket: "You hold the ticket up to the glass. The room's too red to read it, and so's the ticket now." },
+      with: { ...bring6, ticket: [{ if: "wall_dark", say: "You hold the ticket up to the glass. It's dark enough to think in there now, and they've all left." }, "You hold the ticket up to the glass. The room's too red to read it, and so's the ticket now."] },
     },
     meeting: {
       name: "meeting", also: ["people in the meeting", "the meeting", "team", "braydens team"], if: "!wall_dark", stand: 1180, person: true, hand: "Wave at",
       look: "Five people around a table, with folders up in front of their faces. They're looking at the red wall the way you'd look at the sun.",
       use: "You wave. One of them waves back. The sensor sees it, and the light goes a little greener.",
-      talk: atTheGlass,
+      talk: [{ if: "has:rack", do: [{ check: bring }] }, { do: [{ check: atTheGlass }] }],
       topics: meetingTopics,
       with: {
         ...bring6,
@@ -312,6 +313,7 @@ const second: Room = {
       name: "empty chair", also: ["chair", "office chair", "seat"], stand: 1345, hand: "Sit in",
       look: [{ if: "wall_dark", say: "An empty chair in an empty room. It hasn't got anything left to prove." }, "There's one chair free, and it's turned toward the door. It looks comfortable. That's how they get you."],
       use: [
+        { if: "has:rack", do: [{ check: bring }] },
         { if: "wall_dark", say: "You sit down. Nobody asks you anything. You could stay here for years, so you don't." },
         { if: "died:recurring", say: "You look at the chair. It's still turned toward you. You keep both hands where you can see them." },
         { seq: [
@@ -326,8 +328,8 @@ const second: Room = {
     sensor: {
       name: "motion sensor", also: ["sensor", "green light", "motion detector"], stand: 1180, hand: "Wave at",
       look: [
-        { if: "wall_dark", say: "A motion sensor. It looked for ten seconds, and nobody was there. It's the first thing in this building to check." },
-        "A motion sensor, with a little green light. As long as somebody in there's moving, the wall stays on. They're meeting people. They move just enough.",
+        { if: "wall_dark", say: "A motion sensor. It looked around, didn't see anybody, and took the rest of the day." },
+        "A motion sensor, with a little green light. As long as somebody in there's moving, the wall stays on. They nod just enough.",
       ],
       use: [{ if: "wall_dark", say: "You keep still. You've all worked very hard for this." }, "You wave at it through the glass. It's not that kind of relationship."],
       talk: "You ask it if it ever gets a night off. It blinks. It isn't supposed to do that.",
@@ -338,26 +340,28 @@ const second: Room = {
       name: "war room door", also: ["glass door", "meeting door"], stand: 1345, hand: "Go in",
       look: [{ if: "wall_dark", say: "It's open a crack. That's as finished as a meeting ever looks." }, "A glass door. You can see in, and they can see out. It hasn't helped anybody."],
       use: [
+        { if: "has:rack", do: [{ check: bring }] },
         { if: "wall_dark", say: "You put your head in. It's dark, and it smells like markers. You've got a basement to get to." },
         { do: [["meeting", "Are you the next meeting?"], { set: "room_asked" }, "You look behind you, to see if you are. There's just you.", ["meeting", "Then you're late for this one. Grab a chair."]] },
       ],
-      talk: [{ if: "wall_dark", say: "You say 'anybody need the room?' It's the sound of real power." }, { do: [{ check: atTheGlass }] }],
+      talk: [{ if: "has:rack", do: [{ check: bring }] }, { if: "wall_dark", say: "You say 'anybody need the room?' It's the sound of real power." }, { do: [{ check: atTheGlass }] }],
       lick: "It leaves a mark, at exactly the height they'll all be looking at.",
       with: bring6,
     },
     wrap: {
       name: "laminated sign", also: ["sign", "wrap up sign", "please wrap up"], stand: 1345, hand: "Tap",
-      look: [{ if: "wall_dark", say: "SOMEBODY WAITING? PLEASE WRAP UP. They did. It took eleven people and a hat." }, "SOMEBODY WAITING? PLEASE WRAP UP. It's laminated, so it's the law. It's just never come up."],
-      use: [{ if: "wall_dark", say: "You tap it, with respect." }, { do: ["You tap the sign, and look at them through the glass.", ["meeting", "We'd love to. Is somebody waiting?"], "They look past you, at all the nobody."] }],
-      talk: "You read it out loud, a bit louder than you need to. One of them nods, and writes it down.",
+      look: [{ if: "wall_dark", say: "SOMEBODY WAITING? PLEASE WRAP UP. They did. It took eleven people and a hat." }, "SOMEBODY WAITING? PLEASE WRAP UP. It's a good rule. All it needs is a somebody."],
+      use: [{ if: "has:rack", do: [{ check: bring }] }, { if: "wall_dark", say: "You tap it, with respect." }, { do: ["You tap the sign, and look at them through the glass.", ["meeting", "We'd love to. Is somebody waiting?"], "They look past you, at all the nobody."] }],
+      talk: [{ if: "has:rack", do: [{ check: bring }] }, { if: "wall_dark", say: "You read it out loud to an empty room. It's the easiest meeting you've ever wrapped up." }, "You read it out loud, a bit louder than you need to. One of them nods, and writes it down."],
       lick: "Laminated. Everything they really believe is laminated.",
       with: bring6,
     },
     vest: {
       name: "orange vest", also: ["vest", "safety vest", "incident commander", "incident commander vest", "hook"], stand: 1380, hand: [{ if: "vest_taken", say: "Check" }, { say: "Take" }],
-      look: [{ if: "vest_taken", say: "A hook. Everybody in there keeps glancing at it." }, "An orange vest. The back says INCIDENT COMMANDER. It's still got the tag on. Whoever puts it on is the one who did it."],
+      look: [{ if: ["vest_taken", "wall_dark"], say: "A bare hook. It's got no meeting left to worry." }, { if: "vest_taken", say: "A hook. Everybody in there keeps glancing at it." }, "An orange vest. The back says INCIDENT COMMANDER. It's still got the tag on. Whoever puts it on is the one who did it."],
       use: [
         { if: "vest_taken", say: "It's just the hook now. It looks relieved, for a hook." },
+        { if: "wall_dark", do: [{ set: "vest_taken" }, { give: "vest" }, { sfx: "paper" }, "You take the vest. Behind you, the whole line goes quiet, to see if you're going to put it on."] },
         { do: [{ set: "vest_taken" }, { give: "vest" }, { sfx: "paper" }, "You take the vest. The whole meeting stops talking, to see if you're going to put it on."] },
       ],
       talk: "You ask it who it's waiting for. It's waiting for anybody at all.",
@@ -380,7 +384,7 @@ const second: Room = {
     rug: {
       name: "carpet", also: ["floor", "carpet tiles"],
       look: "Teal carpet. It's the only thing up here that's known exactly where it goes since 6:47.",
-      use: "You shuffle your slippers on it, and build up a charge. You could be the most powerful thing in the building.",
+      use: "You shuffle your slippers on it, and build up a charge. You look around for somebody in management.",
       talk: "You ask the carpet how long everybody's been standing on it. It's been a long morning down there.",
       lick: "Static, and somebody's birthday cake. From a while ago.",
     },

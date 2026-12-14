@@ -120,16 +120,25 @@ async function heist(g) {
   await g.act("rack", "use");
   const six = await g.act("stairs", "use");
   ok(six.room === "second" && six.items.includes("rack"), "nobody takes a line down the stairs");
-  ok((await g.use("rack", "warroom")).flags.includes("wall_dark"), "the meeting wraps up");
+  if (g.size === "phone") {
+    // Put your phone away, walk over, and press the button instead.
+    await g.act("rug");
+    ok((await g.act("warroom", "use")).flags.includes("wall_dark"), "the meeting wraps up for the button, too");
+  } else ok((await g.use("rack", "warroom")).flags.includes("wall_dark"), "the meeting wraps up");
   ok((await g.act("helpdoor", "use")).room === "helpdesk", "at the help desk");
   await g.act("myphone", "use");
-  await g.choose("Help desk.");
+  await g.choose("IT. What");
   ok((await g.choose("off and on")).flags.includes("is_it"), "he's IT");
   ok((await g.act("envelope", "use")).items.includes("key"), "and he's got the key");
   await g.act("door", "use");
   ok((await g.act("stairs", "use")).room === "lobby", "back down");
   await g.act("outlet", "use");
-  ok((await g.act("taillights", "use")).flags.includes("brake_on"), "there's a light out front");
+  await g.act("taillights", "use");
+  await g.act("swing", "use");
+  await g.act("merle", "talk");
+  ok((await g.choose("on the brake")).flags.includes("brake_on"), "there's a light out front");
+  await g.bye();
+  await g.act("swing", "use");
   ok(has(await g.act("outlet", "use"), "polite in"), "the last try but one");
   ok((await g.act("doorsign", "use")).items.includes("sign"), "takes the sign down");
   await g.use("sign", "swing");
@@ -331,13 +340,18 @@ await part("type: the whole thing", "desktop", {}, async (g) => {
   await g.type("put coat rack in war room");
   ok((await g.type("open help desk")).room === "helpdesk", "at the help desk");
   await g.type("pick up phone");
-  await g.choose("Help desk.");
+  await g.choose("IT. What");
   await g.choose("off and on");
   ok((await g.type("take envelope")).items.includes("key"), "got the key");
   await g.type("go out");
   ok((await g.type("go downstairs")).room === "lobby", "downstairs");
   await g.type("unplug the cord");
-  await g.type("knock on truck");
+  await g.type("look at tail lights");
+  await g.type("go outside");
+  await g.type("talk to merle");
+  await g.choose("on the brake");
+  await g.bye();
+  await g.type("go in");
   await g.type("unplug the cord");
   await g.type("take sign");
   await g.type("hang sign on front door");
@@ -387,6 +401,18 @@ await part("save: and come back", "desktop", {}, async (g) => {
   }, code);
   ok((await g.page.inputValue("textarea")) === code, "pasting a code replaces the one that's there");
   await g.page.click(".card .quiet");
+  // Halfway through something isn't a place you can save. Before it is.
+  await skip(g, "helpdesk", ["is_it", "heater_on"]);
+  await g.tap("envelope");
+  await g.settle();
+  await g.page.click('[data-verb="use"]');
+  await g.page.waitForFunction(() => oq.ui.words.includes("memos"));
+  await g.page.click("#menu");
+  await g.page.click("#m-save");
+  const half = JSON.parse(Buffer.from((await g.page.inputValue("textarea")).slice(4), "base64").toString());
+  ok(half.snap.flags.includes("env_taken") === half.snap.items.includes("key"), "a code copied halfway through something still works");
+  await g.page.click(".card .quiet");
+  await g.settle();
   await g.page.click("#tickets");
   ok((await g.page.textContent(".tickets li:last-child")).includes("haven't been yet") && (await g.page.locator(".tickets li").count()) < tickets, "the ticket list doesn't give away the next room");
   await g.page.mouse.move(6, 6);
@@ -556,7 +582,9 @@ await part("sweep: every verb on every thing", "desktop", { reducedMotion: "redu
     const base = await g.page.evaluate(() => JSON.stringify(oq.state.snapshot()));
     const areas = await g.page.evaluate(() => oq.scene.areas());
     const ids = await g.page.evaluate((all) => all.filter((i) => oq.present(i)), Object.keys(m.ROOMS[room].things));
-    const tiny = ids.filter((i) => (areas[i] ?? 0) < 200);
+    // These come and go: two people in a spinning door, and a wall behind a line.
+    const passing = { later: ["brayden", "gail"], carrying: ["form"] }[how] ?? [];
+    const tiny = ids.filter((i) => (areas[i] ?? 0) < 200 && !passing.includes(i));
     ok(!tiny.length, `${called}: everything is big enough to tap`, tiny.map((i) => `${i} ${areas[i] ?? 0}`).join(", "));
     const silent = [];
     for (const id of [...ids, "mel"])

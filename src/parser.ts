@@ -5,6 +5,7 @@ import type { Verb } from "./types";
 export type Command =
   | { do: Verb; target: string; kind: "thing" | "item"; fixed?: string }
   | { do: "with"; item: string; target: string; fixed?: string }
+  | { do: "put"; item: string }
   | { do: "survey" }
   | { do: "go"; way: string }
   | { do: "missing"; verb: Verb | "with"; noun: string }
@@ -21,11 +22,13 @@ const VERBS: Record<Verb, string[]> = {
   look: ["look at", "look in", "look", "examine", "inspect", "read", "check", "x", "l"],
   use: ["use", "take", "get", "grab", "pick up", "steal", "open", "close", "push", "press", "pull", "turn on", "turn off",
     "switch on", "switch off", "shut off", "shut down", "power off", "power on", "touch", "wear", "put on", "unplug", "reboot",
-    "restart", "climb on", "climb", "stand on", "get in", "get on", "enter", "knock on", "knock", "edit", "change", "fix", "unlock", "hit", "kick", "pet", "ride", "shoot", "cross", "step in", "stand in"],
+    "restart", "climb on", "climb", "stand on", "get in", "get on", "enter", "knock on", "knock", "edit", "change", "fix", "unlock", "hit", "kick", "pet", "ride", "shoot", "cross", "step in", "stand in", "call", "dial", "answer", "roll up", "ring"],
   talk: ["talk to", "talk with", "talk", "speak to", "speak with", "speak", "ask", "say hi to", "greet", "yell at", "argue with"],
   lick: ["lick", "taste", "eat", "drink", "bite", "kiss", "smell"],
 };
 const WITH = ["use", "put", "plug", "connect", "attach", "give", "show", "hand", "offer", "hang", "place", "stick", "run", "tie", "add", "hold"];
+/** These only mean that if he's holding one thing and there's another to take it to. */
+const MAYBE = ["take", "bring", "carry", "move", "lead", "walk"];
 const PREPS = ["onto", "into", "on", "in", "with", "to", "at", "up to", "from"];
 const WAYS: Record<string, string> = {
   left: "left", west: "left", w: "left", right: "right", east: "right", e: "right",
@@ -83,14 +86,21 @@ export function parse(raw: string, nouns: Noun[], hands: string[] = []): Command
     const hit = find(rest, nouns, "thing");
     return hit ? { do: "use", target: hit.noun.id, kind: "thing", fixed: hit.fixed } : { do: "missing", verb: "use", noun: rest.join(" ") };
   }
+  // Two words or more that are somebody's name for it: "sign in", "call noreen".
+  const whole = all.includes(" ") && nouns.find((n) => n.phrase === all);
+  if (whole && [...VERBS.use, ...hands].includes(w[0]!)) return { do: "use", target: whole.id, kind: whole.kind };
+  if (["put", "set", "drop", "leave"].includes(w[0]!) && (w[0] === "drop" || ["down", "back"].includes(w.at(-1)!))) {
+    const a = find(w.slice(1).filter((t) => t !== "down" && t !== "back"), nouns, "item");
+    if (a && !a.fixed) return { do: "put", item: a.noun.id };
+  }
   // ITEM on THING
-  if (WITH.includes(w[0]!)) {
+  if (WITH.includes(w[0]!) || MAYBE.includes(w[0]!)) {
     for (let i = w.length - 2; i >= 2; i--) {
       if (!PREPS.includes(w[i]!)) continue;
       const a = find(w.slice(1, i), nouns, "item");
       const b = find(w.slice(i + 1), nouns, "thing");
       if (a && b) return { do: "with", item: a.noun.id, target: b.noun.id, fixed: a.fixed ?? b.fixed };
-      if (b && !a) return { do: "missing", verb: "with", noun: w.slice(1, i).join(" ") };
+      if (b && !a && !MAYBE.includes(w[0]!)) return { do: "missing", verb: "with", noun: w.slice(1, i).join(" ") };
     }
   }
   let verb: Verb | null = null;

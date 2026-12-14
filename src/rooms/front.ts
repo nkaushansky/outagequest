@@ -4,7 +4,7 @@ import { GONE } from "../types";
 import { at, path } from "../art/kit";
 import { dog, merle } from "../art/cast";
 import { draw, fore, light, windscreen } from "./front.art";
-import { SIGN, SIGN_BOX, brake, hangSign, takeSign } from "./hq";
+import { SIGN, SIGN_BOX, ACROSS, THUMBS, aWordATime, hangSign, takeSign } from "./hq";
 import { caught, reset, roundabout, spinMel } from "./walkers";
 
 // Merle and the dog, through the windscreen.
@@ -12,7 +12,7 @@ const inCab = (id: string, art: string) => `<clipPath id="${id}"><path d="${wind
 const CAB: [number, number, number, number] = [446, 120, 160, 90];
 const tagged = path("M-9,-7 h18 v14 h-18z", "#fff", { s: 1.8 }) + path("M-9,-7 h18 v5 h-18z", "#3f7fd0", { s: 1.2 }) + path("M-5,2 h10 M-5,4.6 h7", "none", { s: 1.1, sc: "#57506e" });
 const driver = (o: { talk?: boolean; blink?: boolean }) => inCab("wheel", at(552, 198, merle(o), 0.56));
-const shotgun = (o: { pant?: boolean; blink?: boolean; tag?: boolean }) => inCab("seat", at(499, 197, dog(o) + (o.tag ? at(0, 9, tagged, 0.8, -6) : ""), 0.86));
+const shotgun = (o: { pant?: boolean; blink?: boolean; tag?: boolean }) => inCab("seat", at(499, 197, dog(o) + (o.tag ? at(0.5, -37.5, tagged, 0.95, -7) : ""), 0.86));
 
 // ------------------------------------------------------------------ getting in
 
@@ -65,6 +65,13 @@ const goIn: Step[] = [
 
 // ------------------------------------------------------------------- the truck
 
+const brake: Step[] = [
+  ["merle", "You want my foot on the brake. I'm parked."],
+  "You tell him it's so a man will come out and talk to it.",
+  ["merle", "Huh."],
+  { set: "brake_on" }, { sfx: "clunk" }, { ticket: "brake" },
+  "Two red lights come on. The dog puts a paw on Merle's boot, to help.",
+];
 const THERMOS: Entry[] = [{ loop: [
   ["merle", "You go on. I've got a thermos."],
   ["merle", "Dog wants to stay. I can tell."],
@@ -83,7 +90,7 @@ const front: Room = {
   enter: [
     { if: "!hq_seen", do: [
       { set: "hq_seen" },
-      "Headquarters. Merle backs in. He says it's the only part of a visit you can plan.",
+      "Headquarters. Merle backs in. He likes a place better when he's pointed at the way out.",
       "There's a basement under there, with the computer you wrote the ticket about. You just have to get inside.",
     ] },
   ],
@@ -144,13 +151,13 @@ const front: Room = {
     plaque: {
       name: "plaque", also: ["brass plaque"], stand: 360,
       look: "THE CLOUD. Steel and water. A gift from the company to the company.",
-      use: "You polish it with your sleeve. Now you can see who's down there. It's you.",
+      use: "You polish it with your sleeve. The last three names come up underneath.",
       talk: "You read it out loud. Somebody in line claps.",
       lick: "Brass, and a little self-regard.",
     },
     building: {
       name: "headquarters", also: ["building", "cumulonimbus", "wall", "hq"],
-      look: "Headquarters. They sell the cloud, and there isn't one window. They'd rather you didn't look at the other one.",
+      look: "Headquarters. They sell the cloud, and there isn't one window you could see it from.",
       use: "You push on the building. One of you moves an inch. It's you.",
       talk: "You call up to it. There's no window for it to come to.",
       lick: "Concrete. You can taste the budget.",
@@ -168,15 +175,15 @@ const front: Room = {
           "In, around, and out. Once it's moving, it doesn't let go of you until it's back where it started.",
         ] }] }] },
       ],
-      talk: "You thank it for its service. It moves a little, all by itself.",
-      lick: "Brass polish. Very fresh. About nine days.",
+      talk: "You ask it what's going around. It moves a little, all by itself.",
+      lick: "Brass polish, nine days old. Whoever did it must be away.",
       with: { sign: "You could put the sign back where it was. You've got a better idea, or you're about to." },
     },
     doorsign: {
       name: "laminated sign", also: ["sign", "door sign", "please use other door"], if: { any: ["!sign_taken", "sign_swing"] }, stand: 752, hand: "Take",
       look: [
         { if: "looped", say: "PLEASE USE OTHER DOOR. They did. They're still using it." },
-        { if: "sign_swing", say: "PLEASE USE OTHER DOOR. It looks like it's always been there. That's lamination for you." },
+        { if: "sign_swing", say: "PLEASE USE OTHER DOOR. It's hanging crooked. It's still in charge." },
         "PLEASE USE OTHER DOOR. It's laminated, so it's the law.",
       ],
       use: [{ if: "sign_swing", say: "You leave it up. It's the first sign around here that's told anybody what to do." }, { do: [{ check: takeSign }] }],
@@ -188,7 +195,7 @@ const front: Room = {
       look: [
         { if: "looped", say: "The other door. It isn't getting much use." },
         { if: "trip_door", say: "The other door. It swings, and it's wide enough for two people to meet in. You've watched them do it." },
-        "The other door. It's a plain one that swings. It's wide enough for two people to be polite in.",
+        "The other door. It swings, it's wide, and forty people would love to come through it.",
       ],
       use: [{ if: "visitor", do: goIn }, { do: [{ check: noBeep }] }],
       talk: "You knock. It's glass. Forty people watch you do it.",
@@ -245,7 +252,7 @@ const front: Room = {
     line: {
       name: "employees", also: ["line", "people", "staff", "queue", "crowd", "badges"], stand: 1060, person: true, hand: "Cut in",
       look: "Forty people with badges. They're waiting for the reader to come back, so they can go in and find out why it's down.",
-      use: "You step in front. Everybody's very nice about it. You get to the reader and remember you haven't got a badge.",
+      use: "You step in front. Forty people decide you must know something. You get to the reader and remember you haven't got a badge.",
       talk: [{ seq: [[["line", "Morning! Any minute now."]], [["line", "Any minute now."]]] }],
       topics: [
         { say: "Why don't you sign in as visitors?", do: [["line", "We can't be visitors. We work here."]] },
@@ -270,10 +277,10 @@ const front: Room = {
       lick: "Paint, and optimism.",
     },
     truck: {
-      name: "truck", also: ["merles truck", "pickup"], stand: 632, hand: "Get in",
+      name: "truck", also: ["merles truck", "pickup", "tail lights", "taillights", "brake lights"], stand: 632, hand: "Get in",
       look: [
         { if: "brake_on", say: "Merle's truck, backed up to the glass. The tail lights are on. You can see them all over the building." },
-        "Merle backed it right up to the glass. The tail lights are nearly inside.",
+        { do: [{ set: "tail_seen" }, "Merle backed it right up to the glass. The tail lights are nearly inside. They'd be red, if he had anything to stop."] },
       ],
       use: [{ if: "!visitor", do: [["merle", "Forget something?"], "You say no. You stand there for a second, to make sure."] }, { do: [{ check: THERMOS }] }],
       talk: [{ do: [["merle", "You talking to the truck again?"], "You are."] }],
@@ -288,18 +295,18 @@ const front: Room = {
       use: "You wave. He lifts one finger off the wheel. Around here, that's a hug.",
       talk: [{ seq: [[["merle", "I'll wait. Got no place to be, and here I am."]], [["merle", "How's it going in there, IT?"]]] }],
       topics: [
-        { say: "Could you put your foot on the brake?", if: ["red_rule", "tail_seen", "!brake_on"], do: brake },
+        { say: "Could you put your foot on the brake?", if: ["red_rule", "!brake_on", { any: ["tail_seen", "trip_parrot", "wall_dark"] }], do: brake },
         { say: "This might take a while.", do: [["merle", "Fence posts take a while. This is sitting."]] },
         { say: "Have you been here before?", do: [["merle", "Put up the fence out back. They wanted it to look like there wasn't one."]] },
         { say: "Walt works in the basement here.", if: "postcard_seen", do: [["merle", "He told me. Said it like it was good news."]] },
         { say: "How's your foot?", if: ["brake_on", "!looped"], do: [["merle", "Dog's got the hard part."]] },
-        { say: "Did that fella come out to see you?", if: "looped", do: [["merle", "Eleven times. Waves every time."]] },
+        { say: "Did that fella come out to see you?", if: "looped", do: [["merle", "Every few seconds. Always waves."]] },
       ],
       with: {
         ticket: [{ do: [["merle", "Still got that, huh. Good."]] }],
         sticker: [{ do: [["merle", "I'm not visiting. I'm parked."]] }],
         vest: [{ do: [["merle", "I've got one. Mine has pockets."]] }],
-        "*": [{ do: [["merle", "That looks like a you thing, IT."]] }],
+        "*": [{ do: [["merle", "Looks like yours, IT."]] }],
       },
       lick: "Merle rolls the window up, slowly, and keeps looking at you while he does it.",
     },
@@ -309,7 +316,7 @@ const front: Room = {
         { if: "dog_tagged", say: "The dog's name is Visitor. It's having a very big day." },
         "The dog's watching the line. It could have all forty of them petting it in about four seconds.",
       ],
-      use: "You pet the dog. Somebody in line says 'aww.' It's the first thing all morning everybody's agreed on.",
+      use: "You pet the dog. Behind you, forty people quietly form a second line.",
       talk: [{ if: "dog_tagged", say: "You say, 'Hi, Visitor.' The dog looks at you like you've finally read its file." }, "You tell the dog you'll be right back. It believes you. It's a lot of pressure."],
       lick: "It's a tie.",
       with: {
@@ -326,7 +333,8 @@ const front: Room = {
       name: "Brayden", also: ["vp", "man in the door"], if: "looped", stand: 600, person: true, hand: "Wave at",
       look: "Brayden, going by. He looks like a man arriving. He's looked like that for a while.",
       use: "You wave. He waves back, from behind, and then from in front.",
-      talk: [{ do: [["brayden", "I'm so glad you"], "He goes around.", ["brayden", "asked."]] }],
+      talk: "He points at somebody in the line and says 'love that.' By the time they look behind them, he's indoors.",
+      with: { ticket: [{ do: aWordATime }], "*": THUMBS },
       lick: "You lick the glass as he goes by. He gives you a thumbs up.",
     },
     gail: {
@@ -334,6 +342,7 @@ const front: Room = {
       look: "Gail, going by, with the light on. She's got him exactly where she wants him, and then she's got the parking lot.",
       use: "You wave. She gets a very nice shot of it.",
       talk: [{ do: [["gail", "I'm going to"], "She goes around.", ["gail", "need a longer cord."]] }],
+      with: { ticket: [{ do: aWordATime }], "*": ACROSS },
       lick: "You lick the glass as she goes by. That's going out live.",
     },
     road: {

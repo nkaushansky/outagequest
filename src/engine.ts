@@ -12,7 +12,7 @@ import { DEATHS, DEFAULTS, END, HINTS, ITEMS, LOST, MEL, PEOPLE, ROOMS, SAYINGS,
 
 type Focus = { kind: "thing" | "item"; id: string } | null;
 
-/** Every ticket in the game and the room it's in, read off the content itself. */
+/** Every ticket in the game and the last room you can close it in, read off the content itself. */
 function countTickets(): Map<string, string> {
   const found = new Map<string, string>();
   let room = "";
@@ -22,7 +22,7 @@ function countTickets(): Map<string, string> {
       for (const [k, x] of Object.entries(v)) {
         // In a `with`, "ticket" is the piece of paper.
         if (k === "with") dig(Object.values(x as object));
-        else if (k === "ticket" && typeof x === "string") found.set(x, found.get(x) ?? room);
+        else if (k === "ticket" && typeof x === "string") found.set(x, room);
         else dig(x);
       }
   };
@@ -97,7 +97,7 @@ export class Engine {
     this.turn++;
     this.ui.unpick();
     this.fresh();
-    writeLocal(this.data());
+    this.keep(this.data());
     await this.show();
     await this.arrive();
   }
@@ -112,6 +112,7 @@ export class Engine {
     this.state.restore(save.snap);
     this.state.items = this.state.items.filter((i) => ITEMS[i]);
     this.state.deaths = [...new Set([...this.state.deaths, ...save.deaths])].filter((d) => DEATHS[d]);
+    this.kept = this.data();
     return true;
   }
 
@@ -145,7 +146,14 @@ export class Engine {
 
   save(): void {
     this.state.at = this.scene.where;
-    writeLocal(this.data());
+    this.keep(this.data());
+  }
+
+  /** The last save that wasn't in the middle of anything. */
+  private kept: SaveData = { v: 2, snap: this.state.snapshot(), deaths: [] };
+  private keep(d: SaveData): void {
+    this.kept = d;
+    writeLocal(d);
   }
 
   private data = (): SaveData => ({ v: 2, snap: this.state.snapshot(), deaths: [...this.state.deaths] });
@@ -329,11 +337,18 @@ export class Engine {
     switch (c.do) {
       case "survey": return void this.remark(this.room.survey, `${this.room.id}.survey`);
       case "go": {
-        const ways = this.room.ways ?? {}, way = ways[c.way] ?? (c.way === "in" ? ways.back : undefined);
+        const ways = this.room.ways ?? {}, way = ways[c.way];
         return way && this.present(way) ? this.go(way, "use") : void this.remark("You head that way until you run out of room.");
       }
       case "with": return this.go(c.target, "with", c.item);
-      case "bare": return void this.remark(c.verb === "talk" ? "To whom? You're open to suggestions." : `${c.verb.charAt(0).toUpperCase() + c.verb.slice(1)} what?`);
+      case "put": return this.present(c.item) ? this.go(c.item, "use") : void this.remark("You'd only have to come back for it.");
+      case "bare": {
+        // It's on a button, so it's a thing you can say.
+        const all = norm(raw).join(" "), own = Object.entries(this.room.things).filter(([id, t]) => this.present(id) && norm(this.hand(t)).join(" ") === all).map(([id]) => id);
+        const id = own.find((i) => i === this.focus?.id) ?? (own.every((i) => this.room.things[i]!.use === this.room.things[own[0]!]!.use) ? own[0] : undefined);
+        if (id) return this.go(id, "use");
+        return void this.remark(c.verb === "talk" ? "To whom? You're open to suggestions." : `${c.verb.charAt(0).toUpperCase() + c.verb.slice(1)} what?`);
+      }
       case "missing": return void this.remark(c.verb === "with" ? `You don't have a ${c.noun}. You check twice, to be polite.` : `You don't see a ${c.noun} here.`);
       case "unknown": return void this.remark([{ loop: LOST }], "lost");
       default:
@@ -390,6 +405,8 @@ export class Engine {
     this.finish(me);
   }
 
+  private spotFor = (t: Thing): number | undefined => (Array.isArray(t.stand) ? t.stand.find((s) => passes(s.if, this.state))?.at : t.stand);
+
   private shrug(v: Verb | "with"): Step[] {
     return resolve([{ loop: DEFAULTS[v] }], this.state, `shrug.${v}`) ?? [];
   }
@@ -414,7 +431,7 @@ export class Engine {
     } else if (id !== "mel") {
       this.ui.hide();
       this.going = true;
-      const ok = await this.scene.walkTo(t.stand ?? x - Math.sign(x - here || 1) * 34);
+      const ok = await this.scene.walkTo(this.spotFor(t) ?? x - Math.sign(x - here || 1) * 34);
       if (me !== this.turn) return;
       this.going = false;
       if (!ok) return;
@@ -595,7 +612,7 @@ export class Engine {
   private async die(id: string): Promise<void> {
     const first = !this.state.deaths.includes(id);
     if (first) this.state.deaths.push(id);
-    writeLocal({ v: 2, snap: this.snap, deaths: [...this.state.deaths] });
+    this.keep({ v: 2, snap: this.snap, deaths: [...this.state.deaths] });
     this.sound.sfx("die");
     this.ui.hide();
     await this.ui.death(DEATHS[id]!, this.state.deaths.length, Object.keys(DEATHS).length);
@@ -634,7 +651,8 @@ export class Engine {
     if (c === "tickets") return this.log();
     if (c === "deaths") {
       await this.ui.note("Ways you've died", [el("ul", { class: "graves" }, ...Object.entries(DEATHS).map(([id, d]) =>
-        this.state.deaths.includes(id) ? el("li", {}, el("b", {}, d.title), d.text) : el("li", { class: "no" }, el("b", {}, "Not yet"), d.hint)))], "Close");
+        this.state.deaths.includes(id) ? el("li", {}, el("b", {}, d.title), d.text) : el("li", { class: "no" }, el("b", {}, "Not yet"), d.hint))),
+        ...(this.state.deaths.length < Object.keys(DEATHS).length ? [el("p", {}, "Some of these you have to get to early. Start over, and you keep the ones you've got.")] : [])], "Close");
     }
     if (c === "over" && (await this.ui.over())) await this.restart();
   }
@@ -661,9 +679,11 @@ export class Engine {
   }
 
   private async code(): Promise<void> {
-    this.state.at = this.scene.where;
+    // Halfway through something, the last finished thing is the safe place to be.
+    const mid = this.busy && !this.chatting;
+    if (!mid) this.state.at = this.scene.where;
     let loaded = false;
-    await this.ui.code(encodeSave(this.data()), (raw) => {
+    await this.ui.code(encodeSave(mid ? this.kept : this.data()), (raw) => {
       const d = decodeSave(raw);
       return (loaded = !!d && this.use(d));
     });

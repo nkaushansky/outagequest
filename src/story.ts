@@ -87,7 +87,7 @@ export const ITEMS: Record<string, Item> = {
   sticker: {
     name: "spare sticker", also: ["sticker", "visitor sticker"],
     icon: at(24, 25, rect(-19, -13, 38, 27, "#fffdf6", { s: 2.4, x: 'rx="3"' }) + rect(-17.8, -11.8, 35.6, 9, "#2f6bd0", { s: 0 }) + text("VISITOR", 0, -4.6, 7.4, "#fff", { align: "middle" }) + path("M-12,4 h24 M-12,9 h15", "none", { s: 1.8, sc: "#8d95a6" }), 1, -8),
-    look: "VISITOR. There's a blank for a name. You took a spare, because you've always wanted to know somebody who was visiting.",
+    look: "VISITOR, with a blank for a name. You know somebody out front who hasn't got one.",
     lick: "Glue. It's for a second you, or a friend.",
     miss: [{ loop: [
       "You hold the sticker up to it. It'd have to be here to see somebody.",
@@ -127,8 +127,8 @@ export const ITEMS: Record<string, Item> = {
   coffee: {
     name: "old coffee", also: ["coffee", "walts coffee", "cup", "cold coffee"],
     icon: at(24, 26, path("M-12,-13 H12 L9,18 H-9Z", "#fffaf0", { s: 2.4 }) + path("M-14,-19 H14 V-12 H-14Z", "#5a3320", { s: 2.2 }) + path("M-11,-3 H11 L10,8 H-10Z", "#c98a3a", { s: 0 }) + text("WALT", 0, 5.4, 7.6, "#fff", { align: "middle" }), 1, 5),
-    look: "It says WALT. It's black, it's a week old, and something in there's getting organized.",
-    lick: "You put your tongue on the lid. The lid puts something on your tongue.",
+    look: "It says WALT. It's nine days old, and something in there's getting organized.",
+    lick: "You put your tongue on it. It puts something on your tongue.",
     miss: [{ loop: [
       "You offer it a coffee. It's holding out for a fresh one.",
       "You nearly pour it on that. Then you think about what this stuff did to the cup.",
@@ -178,7 +178,7 @@ export const DEATHS: Record<string, Death> = {
   robot: { title: "Out for delivery", text: "Your package has arrived in the road. How did we do?", button: "Return to sender", hint: "Some packages climb on by themselves." },
   tv: { title: "Died of exposure", text: "You were exposed to Brayden for six straight minutes.", button: "Change the channel", hint: "There's a man on television who won't stop. You could, though." },
   bolt: { title: "Struck by lightning", text: "It was mostly decorative.", button: "Flatten hair", hint: "Out front, there's some weather you can reach." },
-  air: { title: "Dead air", text: "Four counties have now seen your pajama bottoms. Channel 6 would like a minute.", button: "We'll be right back", hint: "There's a live camera in the lobby. Try not to surprise anybody." },
+  air: { title: "Dead air", text: "The whole county's now seen your pajama bottoms. Channel 6 would like a minute.", button: "We'll be right back", hint: "There's a live camera in the lobby. Try not to surprise anybody." },
   shaft: { title: "Going down", text: "You did reach the basement. You just didn't use the door.", button: "Take the stairs", hint: "The elevator's stuck. The shaft isn't." },
   cycle: { title: "Caught in the news cycle", text: "You went in for a second. You're on again at eleven.", button: "Get off", hint: "Some doors are busier than others." },
   recurring: { title: "Recurring event", text: "You're in the meeting now. You're in it every week, until somebody finds out who set it up.", button: "Decline", hint: "Up on two, there's one empty chair." },
@@ -244,7 +244,7 @@ export const MEL: Thing = {
   with: {
     end: mouth,
     vest: [{ do: ["You put the vest on. It fits. That's the first bad sign.", { scene: "vest" }, { die: "vest" }] }],
-    sticker: [{ if: "sticker_on", say: "You've got one on. Two would look like you were here to see yourself twice." }, "You don't work for a company that thanks you for visiting. You work for a company that asks who you are."],
+    sticker: [{ if: "sticker_on", say: "You've got one on. Two would look like you were here to see yourself twice." }, "You just took one of those off. You work here. It's going to take some getting used to."],
     coffee: "You've had worse. You try to remember when, and you can't, and you put it down.",
     key: "You hold it up against yourself. WALT, OR IT. It's half right, and that's half more than usual.",
     sign: "You hold it in front of you. PLEASE USE OTHER DOOR. It's most of what you say at work.",
@@ -328,10 +328,11 @@ export const HINTS: { room?: string; if?: Cond; say: string[] }[] = [
   { room: "second", say: ["You're done up here. Everything else is down in the lobby."] },
   { room: "helpdesk", if: "!is_it", say: [
     "Noreen's never seen IT. She's only ever talked to him. Think about how.",
-    "Pick up the phone on IT's desk, and say what you always say.",
-    "It's 'Help desk,' and then it's 'Have you tried turning it off and on again?'",
+    "Pick up the phone on IT's desk, and answer it the way IT would.",
+    "It's 'IT, what seems to be the trouble,' and then it's 'Have you tried turning it off and on again?'",
   ] },
   { room: "helpdesk", if: "!env_taken", say: ["She knows who you are now. Your mail's on your desk.", "Take the thick envelope."] },
+  { room: "helpdesk", if: "looped", say: ["You've got the key, and there's nobody in front of the door it goes to. It's down in the lobby."] },
   { room: "helpdesk", say: ["You've got the key. The door it goes to is in the lobby, behind Brayden."] },
 ];
 
