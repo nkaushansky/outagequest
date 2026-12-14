@@ -65,9 +65,18 @@ change the picture first, or after it to change it as it's said.
 Other parts of a thing: `with` (an item used on it, `"*"` catches the rest),
 `topics` (conversation, offered after `talk`), `stand` (where Mel stands, so he
 isn't in front of what he's looking at, or what's about to change. Never in
-front of a person: they talk from behind his head), `hand` (what
-the Use button says, or a list if it changes),
+front of a person: they talk from behind his head. A list if the thing moves:
+`[{ if, at }, { at }]`), `hand` (what the Use button says, or a list if it changes),
 `also` (other words for people who type).
+
+**The button can't be cleverer than the player.** If pressing Use on something
+carries out a plan, the plan's the button's. Knocking on a window used to ask
+Merle for the whole third act of the lobby. And it goes the other way: if the
+right idea is "take this to that", pressing Use on *that* with *this* in your
+pocket has to work, too.
+
+**When something's fixed, go around the room.** Every line that mentions it, every
+topic, every hint. Two people leave a room, and six things still talk about them.
 
 Flags belong to the whole game, not the room. Two rooms both had a `door_open`
 once, and the second door started out unlocked. `grep` before you name one.
@@ -84,6 +93,8 @@ and which way round (`sx: -1` flips it, `x: GONE` puts it away). `s` has the
 motion: with `still` on, put everything where it would've ended up.
 
 - Two actors can share an id. The line on the second floor is eleven of them.
+- Tapping to walk cancels a `pan` that's still going. Walking inside a scene
+  (`walkMel`) doesn't.
 - The scene also calls `play` to ask where something is. `s.asking` is set then.
   If `play` keeps its own state, don't move anything.
 - An actor called `"mel"` borrows Mel's frames. That's how he gets into a

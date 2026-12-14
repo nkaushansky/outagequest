@@ -119,7 +119,7 @@ the middle. The yardstick is how far Mel gets.
 |---|---|---|---|
 | The lift's alarm | He visits Dennis. Mel gets as far as the stairs | He takes the nearest one | Dennis would rather be trapped alone. Tell him what the light does |
 | The war room window | Up to his team, by mistake. Mel gets as far as the podium | Further is better | The room's on a sensor, so it has to be empty. Meetings don't end, they get replaced: bring the coat rack, and the line comes with it |
-| None | "We believe in transp" ... "arency." | He needs somewhere to go | Light one outside. Ask Merle to stand on the brake |
+| None | "We believe in transp" ... "arency." | He needs somewhere to go | Light one outside. Ask Merle to stand on the brake. He can't hear through the glass, so you have to go out and say it |
 | Merle's truck | They meet in the doorway. Mel gets his hand on the knob | It isn't distance. It's that doorway: it's wide enough to meet in | Hang PLEASE USE OTHER DOOR on it |
 | The truck, by the revolving door | He goes out to get back, she comes in to get him. There isn't a middle | | They're still in there |
 
