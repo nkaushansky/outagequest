@@ -2,7 +2,7 @@
 // tapped. Drawings are SVG, rasterised once per state, then composited.
 import type { Actor, Room, Stage, View } from "./types";
 import { DEFS } from "./art/kit";
-import { MEL_FRAMES, mel } from "./art/mel";
+import { GAITS, MEL_FRAMES, mel } from "./art/mel";
 
 const H = 360;
 const MEL_BOX = { x: -80, y: -208, w: 160, h: 224, k: 0.92 };
@@ -73,7 +73,9 @@ export class Scene {
   private last = 0;
   private press: { id: number; x: number; y: number; cam: number; moved: boolean } | null = null;
   private keys = new Set<string>();
-  private steps = 0;
+  /** How far round the walk cycle he is. Counted in ground covered, so his feet stay put. */
+  private stride = 0;
+  private stepped = 0;
   talking: string | null = null;
   paused = false;
   onStep: () => void = () => {};
@@ -456,7 +458,7 @@ export class Scene {
       hide: (id, h) => void (h ? this.offstage.add(id) : this.offstage.delete(id)),
       pose: (n, ms) => this.pose(n, ms),
       melAt: () => ({ x: this.mel.x, y: this.mel.y }),
-      mel: (pose) => mel({ pose, worn: this.mel.worn }),
+      mel: (pose) => mel({ pose, worn: this.mel.worn, noShadow: true }),
       moveMel: (x, y) => Object.assign(this.mel, { x, y, tx: x, ty: y }),
       wait: (ms) => then(this.sleep(ms)),
       art: (svg, box) => then(raster(svg, box, this.scale)),
@@ -495,15 +497,19 @@ export class Scene {
       if (Math.abs(dx) > 3) m.flip = dx < 0;
       m.x += (dx / d) * go;
       m.y += (dy / d) * go;
-      const beat = Math.floor(now / 300);
-      if (beat !== this.steps) {
-        this.steps = beat;
+      const was = this.stride;
+      this.stride += go / (GAITS[this.gait()].far * MEL_BOX.k);
+      // A foot lands every half cycle. Flat out, you only hear every other one.
+      if (Math.floor(was * 2) !== Math.floor(this.stride * 2) && now - this.stepped > 150) {
+        this.stepped = now;
         this.onStep();
       }
-    } else if (this.arrive) {
+    } else {
+      // Next time, he sets off from feet together.
+      this.stride = 0.2;
       const ok = this.arrive;
       this.arrive = null;
-      ok(true);
+      ok?.(true);
     }
     if (this.panning) {
       const p = this.panning, k = Math.min(1, (now - p.t0) / p.ms), e = k * k * (3 - 2 * k);
@@ -564,11 +570,14 @@ export class Scene {
     }
   }
 
+  private gait = (): "walk" | "trot" => (this.mel.speed > 0.3 ? "trot" : "walk");
+
   private drawMel(now: number): void {
     const m = this.mel, c = this.c;
     const walking = Math.hypot(m.tx - m.x, m.ty - m.y) > 2 && !this.still;
     const blink = !this.still && now % 4300 > 4160;
-    const name = walking ? "walk" + (Math.floor(now / 72) % 8) : m.pose && now < m.until ? m.pose : blink ? "blink" : "idle";
+    const gait = this.gait(), n = GAITS[gait].frames;
+    const name = walking ? gait + (Math.round(this.stride * n) % n) : m.pose && now < m.until ? m.pose : blink ? "blink" : "idle";
     const key = `${m.worn}`;
     const img = this.melFrame(name) ?? this.shown.mel[key] ?? Object.values(this.shown.mel)[0];
     if (!img) return;

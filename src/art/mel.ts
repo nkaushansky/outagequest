@@ -3,19 +3,39 @@
 import { INK, circ, mug, path } from "./kit";
 
 export interface MelPose {
-  pose?: "phone" | "reach";
+  pose?: "phone" | "reach" | "up";
   /** 0..1 through the walk cycle. */
   walk?: number;
+  /** Late for something. Both feet leave the floor now and then. */
+  trot?: boolean;
+  /** Standing on something other than the ground. */
+  noShadow?: boolean;
   blink?: boolean;
   /** Wearing the hoodie. */
   worn?: boolean;
 }
 
+/** His two speeds. A planted foot goes from `s` ahead of him to `s` behind,
+ *  in `duty` of the cycle, so one cycle has to cover `far` or he skates. */
+const gait = (s: number, duty: number, frames: number) => ({ s, duty, frames, far: (2 * s) / duty });
+export const GAITS = { walk: gait(27, 0.5, 12), trot: gait(31, 0.375, 8) };
+
 /** The frames the engine plays. Adding one here is all it takes. */
 export const MEL_FRAMES: Record<string, MelPose> = {
-  idle: {}, blink: { blink: true }, phone: { pose: "phone" }, reach: { pose: "reach" },
-  ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7].map((i) => ["walk" + i, { walk: i / 8 }])),
+  idle: {}, blink: { blink: true }, phone: { pose: "phone" }, reach: { pose: "reach" }, up: { pose: "up" },
+  ...Object.fromEntries(Array.from({ length: GAITS.walk.frames }, (_, i) => ["walk" + i, { walk: i / GAITS.walk.frames }])),
+  ...Object.fromEntries(Array.from({ length: GAITS.trot.frames }, (_, i) => ["trot" + i, { walk: i / GAITS.trot.frames, trot: true }])),
 };
+
+/** One foot, `p` of the way round: where it is, how high, and its tilt. */
+function foot(p: number, trot: boolean): { x: number; up: number; tilt: number } {
+  const { s, duty } = GAITS[trot ? "trot" : "walk"];
+  // On the floor: heel down, flat, then up on the toes.
+  if (p < duty) return { x: s - (2 * s * p) / duty, up: 0, tilt: p < duty * 0.25 ? -14 + (56 * p) / duty : Math.max(0, (p / duty - 0.6) * 60) };
+  // In the air, on its way to the front.
+  const q = (p - duty) / (1 - duty);
+  return { x: -s + 2 * s * q * q * (3 - 2 * q), up: Math.sin(q * Math.PI) * (trot ? 13 : 7), tilt: 24 - 38 * q };
+}
 
 export const mel = (o: MelPose = {}): string => body(o);
 
@@ -23,12 +43,22 @@ function body(o: MelPose): string {
   const skin='#f2b58c',skd='#d88d68',hair='#5a3320';
   let t='';
   // shadow
-  t+=`<ellipse cx="2" cy="1" rx="34" ry="7" fill="#150d24" opacity=".45"/>`;
+  if(!o.noShadow)t+=`<ellipse cx="2" cy="1" rx="34" ry="7" fill="#150d24" opacity=".45"/>`;
   // posable pajama legs + slippers
-  const leg=(x: number,ang: number,lift: number,dark: boolean)=>`<g transform="translate(${x},${-60-lift}) rotate(${ang})">`+path('M-9.5,-4 L-10,52 Q0,57 10,52 L9.5,-4Z','url(#plaid)',{s:2.6})+(dark?'<path d="M-9.5,-4 L-10,52 Q0,57 10,52 L9.5,-4Z" fill="#2a0d2a" opacity=".3"/>':'')+path('M-13,59 q-1,-9 10,-9 q13,0 17,4 q2,6 -3,7 q-13,2 -24,-2','#7a63c9',{s:2.4})+circ(11,52,3.2,'#f0e6ff',{s:1.3})+`</g>`;
-  const w=o.walk==null?null:o.walk*Math.PI*2, A=w==null?0:Math.sin(w)*24;
-  t+=leg(9,w==null?-2:-A,w==null?0:Math.max(0,-Math.cos(w))*5,true)+leg(-9,w==null?3:A,w==null?0:Math.max(0,Math.cos(w))*5,false);
-  t+=`<g transform="translate(0,${w==null?0:-Math.abs(Math.cos(w))*3})">`;
+  const w=o.walk, tr=!!o.trot;
+  // how far the hips drop when the legs are apart, and the bounce when he's late
+  const dip=w==null?0:tr?3-Math.abs(Math.sin((w-GAITS.trot.duty/2)*Math.PI*2))*7:4.5*Math.cos(w*Math.PI*2)**2;
+  const leg=(hip: number,f: {x: number;up: number;tilt: number},dark: boolean)=>{
+    // the slipper rolls over its heel, then its toe; the leg reaches for the ankle
+    const a=f.tilt*Math.PI/180,[cx,cy]=f.tilt>0?[14,7]:[-13,7];
+    const x=f.x+cx-(cx*Math.cos(a)-cy*Math.sin(a)),y=1-f.up-(cx*Math.sin(a)+cy*Math.cos(a)),hy=dip-60;
+    const L=Math.hypot(x-hip,y-hy),d=`M-9.5,-4 L-10,${L.toFixed(1)} Q0,${(L+5).toFixed(1)} 10,${L.toFixed(1)} L9.5,-4Z`;
+    return `<g transform="translate(${hip},${hy.toFixed(1)}) rotate(${(Math.atan2(hip-x,y-hy)*180/Math.PI).toFixed(1)})">`+path(d,'url(#plaid)',{s:2.6})+(dark?`<path d="${d}" fill="#2a0d2a" opacity=".3"/>`:'')+`</g>`+
+      `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${f.tilt.toFixed(1)}) translate(0,-52)">`+path('M-13,59 q-1,-9 10,-9 q13,0 17,4 q2,6 -3,7 q-13,2 -24,-2','#7a63c9',{s:2.4})+circ(11,52,3.2,'#f0e6ff',{s:1.3})+`</g>`;
+  };
+  if(w==null)t+=leg(9,{x:10.8,up:0,tilt:-2},true)+leg(-9,{x:-11.7,up:0,tilt:3},false);
+  else t+=leg(4,(f=>({...f,x:f.x+4}))(foot((w+.5)%1,tr)),true)+leg(-4,(f=>({...f,x:f.x-4}))(foot(w,tr)),false);
+  t+=`<g transform="translate(0,${dip.toFixed(1)})${tr?' rotate(4 0 -60)':''}">`;
   // the hood, down, bunched up behind his neck
   if(o.worn)t+=path('M-25,-104 Q-35,-118 -24,-129 Q-12,-137 1,-137 Q15,-137 26,-129 Q37,-118 27,-104Z','#46617f',{s:2.6})+path('M-15,-108 Q-19,-121 -11,-126 H13 Q21,-121 17,-108Z','#2a3c54',{s:2});
   // torso: dress shirt + tie (the webcam half)
@@ -43,18 +73,20 @@ function body(o: MelPose): string {
   if(o.worn){
     t+=path('M-14,-115 Q-28,-110 -27,-57 Q-18,-52 -9,-54 Q-5,-86 -8,-106Z','#5b7a9c',{s:2.6})+path('M14,-115 Q28,-110 27,-57 Q18,-52 11,-54 Q8,-86 10,-106Z','#46617f',{s:2.6});
     t+=path('M-21,-125 Q-31,-115 -23,-105 L-12,-92 Q-7,-99 -12,-108 Q-17,-116 -21,-125Z','#6c8cb0',{s:2.2})+path('M23,-125 Q33,-115 25,-105 L14,-92 Q9,-99 14,-108 Q19,-116 23,-125Z','#56749a',{s:2.2});
-    t+=path('M-10,-95 v15 M12,-95 v15','none',{s:3.4})+path('M-10,-95 v14 M12,-95 v14','none',{s:1.5,sc:'#fff6ea'});
-    t+='<path d="M-21,-82 v-8 l3,3 h5 l3,-3 v8 q-5,5 -11,0z" fill="#ffd166"/><circle cx="-18" cy="-84" r=".9" fill="#150d24"/><circle cx="-13" cy="-84" r=".9" fill="#150d24"/>';
+    t+=path('M-10,-95 v9 M12,-95 v9','none',{s:3.4})+path('M-10,-95 v8 M12,-95 v8','none',{s:1.5,sc:'#fff6ea'});
+    t+=path('M-22,-63 v-8.5 l3.2,2.8 h4.4 l3.2,-2.8 v8.5 q-5.4,4.8 -10.8,0z','#ffd166',{s:1.4})+`<circle cx="-18.8" cy="-64.8" r="1" fill="${INK}"/><circle cx="-14.4" cy="-64.8" r="1" fill="${INK}"/>`;
   }
-  t+=path('M-20,-106 Q-34,-96 -35,-78 Q-33,-70 -26,-72 Q-22,-84 -14,-92',SL,{s:2.6})+path('M-35,-78 q-3,9 5,10 q7,0 6,-7','#f2b58c',{s:2.2});
-  t+=`<g transform="translate(-40,-66) rotate(-6)">${mug(4,4,'#ffd166',1.05,'<path d="M-2,-7 l1.6,-2 3,0 1.4,2 -3,4z" fill="#d8413a"/>')}</g>`;
-  t+=path('M-36,-76 q8,3 10,7','none',{s:2.2});
+  t+=`<g transform="translate(-47,-64) rotate(-6)">${mug(4,4,'#ffd166',1.05,'<path d="M-2,-7 l1.6,-2 3,0 1.4,2 -3,4z" fill="#d8413a"/>')}</g>`;
+  t+=path('M-20,-106 Q-34,-96 -35,-80 Q-31,-72 -23,-76 Q-21,-85 -14,-92',SL,{s:2.6});
+  t+=path('M-34,-79 q-4,4 -3,9 q1,6 7,6 q8,0 8,-8 l-1,-5 q-6,3 -11,-2z','#f2b58c',{s:2.2})+path('M-37,-73 q4,1.5 7,0 M-36,-68.5 q4,1 6.5,-.5','none',{s:1.6});
   if(o.pose==='reach'){
   t+=path('M16,-109 Q30,-109 42,-99 L59,-93 L57,-82 L40,-85 Q26,-88 14,-93',SR,{s:2.6})+path('M58,-94 q10,-1 13,4 q2,6 -6,8 q-7,1 -9,-2','#f2b58c',{s:2.2});
+  } else if(o.pose==='up'){
+  t+=path('M18,-107 Q34,-108 38,-124 L47,-160 L36,-163 L27,-128 Q22,-122 13,-113',SR,{s:2.6})+path('M36,-162 q-3,-9 3,-13 q10,-2 11,7 q0,5 -3,9z','#f2b58c',{s:2.2});
   } else if(o.pose==='phone'){
   t+=path('M18,-107 Q33,-104 37,-118 L43,-133 Q37,-139 31,-135 L25,-120 Q20,-122 14,-112',SR,{s:2.6})+path('M31,-134 q-2,-10 5,-11 q9,0 8,10 q-6,5 -13,1','#f2b58c',{s:2.2});
   t+=`<g transform="rotate(14 42 -152)"><rect x="33" y="-166" width="15" height="25" rx="2.5" fill="#1d1530" stroke="${INK}" stroke-width="2"/><rect x="35" y="-163" width="11" height="18" fill="#ff5a4d"/><path d="M38,-157 l5,5 m0,-5 l-5,5" stroke="#fff" stroke-width="1.6"/></g>`;
-  } else t+=path('M18,-107 Q32,-100 34,-82 L33,-70 Q27,-66 22,-71 L22,-84',SR,{s:2.6})+path('M22,-72 q-1,10 6,10 q7,0 6,-10','#f2b58c',{s:2.2});
+  } else t+=`<g transform="rotate(${w==null?0:(foot((w+.5)%1,tr).x/GAITS.walk.s*(tr?15:9)).toFixed(1)} 18 -107)">`+path('M18,-107 Q32,-100 34,-82 L33,-70 Q27,-66 22,-71 L22,-84',SR,{s:2.6})+path('M22,-72 q-1,10 6,10 q7,0 6,-10','#f2b58c',{s:2.2})+`</g>`;
   // head
   t+=`<g class="head">`;
   t+=path('M-21,-150 Q-23,-172 0,-173 Q23,-172 21,-150 Q21,-126 2,-119 Q-18,-122 -21,-150',skin,{s:2.8});
@@ -88,8 +120,9 @@ export function xray(): string {const W='#eafcff',b=(d: string,w=4)=>`<path d="$
 
 /** What's left. Glasses, mostly. */
 export const ashes = (): string =>
-  circ(0, 0, 34, "#120a22", { ry: 8, s: 0 }) + circ(0, -3, 22, "#8d82a8", { ry: 5, s: 0 }) +
-  circ(-10, -11, 8.5, "#fff6ea", { s: 2.6 }) + circ(10, -11, 8.5, "#fff6ea", { s: 2.6 });
+  circ(0, 0, 34, "#120a22", { ry: 8, s: 0 }) + path("M-25,2 Q-19,-8 -8,-7 Q0,-15 9,-7 Q20,-8 25,2 Q0,8 -25,2Z", "#8d82a8", { s: 2.2 }) + path("M-14,1 q4,-3 8,-1 M6,2 q5,-3 10,0", "none", { s: 1.6, sc: "#6a6088" }) +
+  `<g transform="translate(1,-10) rotate(-9)">` + path("M-18,-3 L-27,-8 L-25,-1 M18,-3 L29,2", "none", { s: 2.4 }) + circ(-9.5, 0, 7.8, "#fff6ea", { s: 2.6 }) + circ(9.5, 0, 7.8, "#fff6ea", { s: 2.6 }) + path("M-2,-1.5 q2,-2.4 4,0", "none", { s: 2.6 }) +
+  `<path d="M-15,-2 a7,7 0 0 1 5,-5 l-3,10z M4,-2 a7,7 0 0 1 5,-5 l-3,10z" fill="#ff4a40" opacity=".55"/></g>`;
 
 /** Also what's left, depending. */
 export const slippers = (): string =>
