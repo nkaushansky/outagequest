@@ -148,6 +148,11 @@ button { cursor: pointer; border: 0; background: none; -webkit-tap-highlight-col
 #title .go { font-size: 20px; padding: 12px 26px; border: 3px solid var(--pen); background: var(--coral); color: #24060c; box-shadow: 0 5px 0 var(--pen); }
 #title .go.second { background: var(--paper); color: var(--pen); }
 #title .go:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--pen); }
+/* A phone on its side: the button stays on the road and off his feet. */
+@media (max-height: 460px) {
+  #title .start { padding-bottom: max(9px, env(safe-area-inset-bottom)); }
+  #title .go { font-size: 18px; padding: 8px 22px; }
+}
 #title.leave { opacity: 0; transition: opacity .5s; }
 
 .end { text-align: left; }
