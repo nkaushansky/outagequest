@@ -386,7 +386,7 @@ const office: Room = {
       lick: "You're not sure which one of you just got cleaned.",
     },
     dock: {
-      name: "vacuum dock", also: ["dock", "charger", "charging dock"], stand: 262,
+      name: "vacuum dock", also: ["dock", "charger", "charging dock"], stand: 312,
       look: "The vacuum's dock. It's four feet from the vacuum, and it doesn't know where it is either.",
       use: "You carry the vacuum over to its dock. It says 'Location not found' and drives back to the middle of the rug.",
       talk: "You offer to introduce them. The vacuum's right there. They've only ever met online.",

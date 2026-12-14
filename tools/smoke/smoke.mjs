@@ -597,6 +597,9 @@ await part("sweep: every verb on every thing", "desktop", { reducedMotion: "redu
     const passing = { later: ["brayden", "gail"], carrying: ["form"] }[how] ?? [];
     const tiny = ids.filter((i) => (areas[i] ?? 0) < 200 && !passing.includes(i));
     ok(!tiny.length, `${called}: everything is big enough to tap`, tiny.map((i) => `${i} ${areas[i] ?? 0}`).join(", "));
+    const behind = await g.page.evaluate(() => oq.scene.hidden((id) => oq.spotFor(oq.room.things[id])));
+    const lost = ids.filter((i) => behind[i] > 0.6);
+    ok(!lost.length, `${called}: he stands beside things, not in front of them`, lost.map((i) => `${i} ${Math.round(behind[i] * 100)}%`).join(", "));
     const silent = [];
     for (const id of [...ids, "mel"])
       for (const v of ["look", "use", "talk", "lick"]) {

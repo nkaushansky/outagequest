@@ -329,6 +329,25 @@ export class Scene {
     return out;
   }
 
+  /** How much of each thing is behind Mel, when he's standing where he uses it. */
+  hidden(stand: (id: string) => number | undefined): Record<string, number> {
+    const all: Record<string, number> = {}, lost: Record<string, number> = {}, m = this.mel, was = m.x;
+    const spots = Object.fromEntries(Object.keys(this.room?.things ?? {}).map((id) => [id, stand(id)]));
+    m.hidden = true;
+    for (let y = 2; y < H; y += 4) for (let x = 2; x < (this.hit?.w ?? 0); x += 4) {
+      const id = this.actorAt(x, y) ?? this.at(x, y), at = id && spots[id];
+      if (!id || at === undefined) continue;
+      all[id] = (all[id] ?? 0) + 1;
+      m.hidden = false;
+      m.x = at as number;
+      if (this.onMel(x, y)) lost[id] = (lost[id] ?? 0) + 1;
+      m.hidden = true;
+    }
+    m.hidden = false;
+    m.x = was;
+    return Object.fromEntries(Object.entries(all).map(([id, n]) => [id, (lost[id] ?? 0) / n]));
+  }
+
   /** Any tappable point on a thing, in page pixels. */
   pointOn(id: string): { x: number; y: number; wx: number } | null {
     let best: { x: number; y: number; n: number } | null = null;

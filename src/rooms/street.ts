@@ -213,7 +213,7 @@ const street: Room = {
       lick: "Pickles. A long time ago, but pickles.",
     },
     flamingo: {
-      name: "flamingo", also: ["plastic flamingo", "bird statue"], stand: 336,
+      name: "flamingo", also: ["plastic flamingo", "bird statue"], stand: 426,
       look: [
         { if: "tag_taken", say: "A plastic flamingo with no price on it. It's holding its head a little higher." },
         "A plastic flamingo, marked down to twelve dollars. It's been up all night too, and you'd never know it.",
@@ -227,7 +227,7 @@ const street: Room = {
       with: { tag: "You go to put the tag back. The flamingo looks straight ahead. You can't do that to it. Not now." },
     },
     tag: {
-      name: "price tag", also: ["tag", "price", "twelve dollars", "12"], if: "!tag_taken", stand: 372, hand: "Take",
+      name: "price tag", also: ["tag", "price", "twelve dollars", "12"], if: "!tag_taken", stand: 426, hand: "Take",
       look: "A price tag that says $12. It's tied to the flamingo with a very loose knot.",
       use: [{ do: [
         { set: "tag_taken" }, { give: "tag" }, { sfx: "paper" }, { ticket: "tag" },

@@ -66,7 +66,9 @@ Other parts of a thing: `with` (an item used on it, `"*"` catches the rest),
 `topics` (conversation, offered after `talk`), `stand` (where Mel stands, so he
 isn't in front of what he's looking at, or what's about to change. Never in
 front of a person: they talk from behind his head. A list if the thing moves:
-`[{ if, at }, { at }]`), `hand` (what the Use button says, or a list if it changes),
+`[{ if, at }, { at }]`. The sweep fails if he's hiding most of what he's using),
+`hand` (what the Use button says, or a list if it changes. It has to fit a small
+phone: about eleven letters),
 `also` (other words for people who type).
 
 **The button can't be cleverer than the player.** If pressing Use on something
@@ -105,7 +107,7 @@ motion: with `still` on, put everything where it would've ended up.
 
 Scenes get a `Stage`. `walkMel`, `flipMel`, `pan`, `fade`, `art` and `over` do
 what they say. `follow(() => x)` keeps the camera on somebody who's moving, until
-the scene ends. When somebody talks, the camera gets them both in by itself if
+the scene ends. It calls off any `pan` still going. When somebody talks, the camera gets them both in by itself if
 there's room. If there isn't, and it matters, write a scene with a `pan`.
 
 Long walks go wrong on slow phones. Never wait a fixed time for somebody to get
