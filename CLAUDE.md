@@ -98,3 +98,4 @@ jokes. Don't build on it.
 | Dec 2026 | Title is OUTAGE QUEST, with "Single Point of Failure" under it | Claude |
 | Dec 2026 | Three acts, about 15 rooms, about 90 minutes | Claude |
 | Dec 2026 | No headphones on Mel. Shirt, tie, pajamas, mug | Nate spotted it |
+| Dec 2026 | Points are help desk tickets, with a list that jokes about the closed ones and gives a clue for the open ones | Claude |

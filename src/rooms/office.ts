@@ -135,11 +135,12 @@ const office: Room = {
   things: {
     window: {
       name: "window", also: ["blinds", "town", "outside view", "sunrise", "street"], stand: 150,
-      look: [{ seq: [
+      look: [{ if: "street_seen", say: "Main Street. It looked bigger when you were in it." }, { seq: [
         "A town, at dawn. There's one cloud over it, and that one's working fine.",
         "You can see Main Street from here. You've been meaning to go.",
       ] }],
-      use: "You raise the blinds. Daylight comes in, sees the room, and stops at the sill.",
+      use: "You raise the blinds. Daylight gets a look at the room. You lower the blinds.",
+      talk: "You say good morning to the town, through the glass. The glass keeps it to itself.",
       lick: "It tastes like outside. You'd forgotten.",
     },
     corkboard: {
@@ -149,6 +150,8 @@ const office: Room = {
         "'Call dentist.' 'Call dentist.' 'Dentist retired.'",
       ] }],
       use: "You look for a finished one to throw away. You'll come back to this.",
+      talk: "You tell the list you'll get to everything this week. It's heard about this week.",
+      lick: "Cork, and six years of meaning to.",
     },
     ticket: {
       name: "old ticket", also: ["ticket", "printout", "help desk ticket"], if: "!ticket_taken", stand: 256, hand: "Take",
@@ -161,11 +164,14 @@ const office: Room = {
         { set: "ticket_taken" }, { give: "ticket" }, { sfx: "paper" }, { ticket: "ticket" },
         "You take the ticket down. You've been right for six years, and you'd like somebody to know.",
       ] }],
+      talk: "You tell the ticket it was right. It knows. That's the whole problem with it.",
+      lick: "Toner and thumbtack.",
     },
     shelf: {
       name: "books", also: ["shelf", "bookshelf", "book", "programming books"], stand: 300,
       look: "Programming books. The newest one has a chapter on what to do when your mother picks up the phone.",
       use: "You open one in the middle. It says 'as we saw in the last chapter.' You close it.",
+      talk: "You ask the books a question. They'd like to know which version.",
       lick: "Knowledge tastes like a garage.",
     },
     modem: {
@@ -190,8 +196,8 @@ const office: Room = {
         "Nothing. It isn't your computer. It isn't your house. It's everybody.",
         "It's been a while since you had something in common with everybody.",
       ] }], end: [
-        { if: "end_door", do: ["You give the door its own private line to an internet that isn't there. It says thank you. You unplug it again."] },
-        "You plug the server into the modem. Now two things don't have internet. You unplug it again.",
+        { if: "end_door", do: ["The door asks the modem if everything's OK. The modem has four lights, and none of them mean yes. You unplug it again."] },
+        "You plug the server into the modem for a second. That makes two things with no internet.",
       ] },
       talk: "You ask the modem how it's doing. It's red.",
       lick: "Warm plastic. The fourth light blinks. You're not going to think about that.",
@@ -209,14 +215,17 @@ const office: Room = {
         { if: "boat_taken", say: "You straighten the empty square." },
         { do: [
           { set: "boat_taken" }, { give: "boat" }, { sfx: "paper" },
-          "You take the boat down. Behind it is a square of the original wall, which turns out to be a nicer color.",
+          "You take the boat down. The wall behind it is a different color. That must've been the color.",
         ] },
       ],
+      talk: [{ if: "boat_taken", say: "You say 'Ahoy' to a blank wall. You've taken calls that went worse." }, "You say 'Ahoy.' Then you check that the door didn't hear."],
+      with: { boat: "You hold the boat back up to its old spot. It's been in your pocket now. It can't go back to this." },
       lick: [{ if: "boat_taken", say: "Wall. The good part of the wall, though." }, "Glass. The sea remains a mystery."],
     },
     monitors: {
       name: "monitors", also: ["monitor", "screens", "computer", "screen", "keyboard"], stand: 262,
       look: [
+        { if: "rack_off", say: "You have three monitors. Two are red because the internet's down. The third one's dark, and that one's on you." },
         { if: ["page_yes", "!rack_off"], say: "Two red monitors and a green one. The green one's lying, but it really brightens up the room." },
         "You have three monitors. Two are red because the internet's down. The third one's red because you told it to be.",
       ],
@@ -224,8 +233,12 @@ const office: Room = {
         "You turn the middle one off and on again. It's redder.",
         "You refresh. You refresh. You've lost six minutes, and you've never felt more at work.",
       ] }],
-      lick: "Warm. You'd rather not say how you knew it would be.",
-      with: { end: "That's only the screen. Screens just repeat what they've heard. The server's in the closet." },
+      talk: "You ask the monitors how bad it is. They show you. They've been showing you.",
+      lick: "Warm. Same as last time.",
+      with: {
+        end: "That's only the screen. Screens just repeat what they've heard. The server's in the closet.",
+        cable: "That's only the screen. Screens just repeat what they've heard. The server's in the closet.",
+      },
     },
     page: {
       name: "status page", also: ["page", "third monitor", "status", "website", "right monitor"], stand: 372, hand: "Edit",
@@ -244,11 +257,16 @@ const office: Room = {
               "You type YES. The screen goes green. Nothing else changes, which is how you know it's a real status page.",
             ] },
             { say: "No", do: [{ clear: "page_yes" }, { sfx: "bad" }, "You type NO. It's good to have one honest website left."] },
-            { say: "It's complicated", do: ["You type 'Some users may be experiencing feelings.' The page only takes YES or NO. It leaves things as they were."] },
+            { say: "It's complicated", do: ["You type 'Some users may be experiencing feelings.' The page only takes YES or NO."] },
           ] },
         ] },
       ],
-      with: { end: "That's only the screen. The page itself lives on the server in the closet, and so does the part you can plug into." },
+      talk: "You ask the page if everything's OK. It says whatever you told it to say. It'd do well in management.",
+      lick: "You lick the answer. It doesn't change, but you had to know.",
+      with: {
+        end: "That's only the screen. The page itself lives on the server in the closet, and so does the part you can plug into.",
+        cable: "That's only the screen. The page itself lives on the server in the closet, and so does the part you can plug into.",
+      },
     },
     mugs: {
       name: "mugs", also: ["mug", "coffee", "coffee mugs", "garden", "cups", "coffee mug"], stand: 250,
@@ -263,12 +281,16 @@ const office: Room = {
     desk: {
       name: "desk", also: ["standing desk", "table"], stand: 230,
       look: "It's a standing desk. It's been sitting since you bought it.",
-      use: "You press the button. It goes up one inch, sees the view, and comes back down.",
+      use: "You press the button. It goes up one inch and comes back down. For the other inches, you have to sign in.",
+      talk: "You ask the desk to stand up. It's not that kind of relationship.",
+      lick: "Coffee, in layers. You could date this desk by the rings.",
     },
     chair: {
       name: "chair", also: ["office chair", "seat"], stand: 262, hand: "Sit in",
       look: "An ergonomic chair with eleven adjustments. You found one and stopped.",
       use: "You sit down. You feel productive. You get back up before it spreads.",
+      talk: "You ask the chair to go down a little. It goes down a lot.",
+      lick: "Mesh. It's supposed to breathe. You can see why it doesn't.",
     },
     hoodie: {
       name: "hoodie", also: ["cat hoodie", "sweatshirt", "sweater"], if: "!worn", stand: 262, hand: "Wear",
@@ -277,12 +299,13 @@ const office: Room = {
         { set: "worn" }, { sfx: "paper" }, { ticket: "hoodie" },
         "You put the hoodie on over the shirt and tie. You're now dressed for two jobs and doing neither.",
       ] }],
+      talk: "You say hi to the cat. It's the only one here who's never asked you to reset anything.",
       lick: "Chili. Not recent chili.",
     },
     cabinet: {
       name: "file cabinet", also: ["cabinet", "drawer", "drawers", "files", "plant"], stand: 172, hand: "Open",
       look: [
-        { if: "drawer", say: "The bottom drawer's still open. It can join the browser tabs." },
+        { if: "drawer", say: "The bottom drawer's still open. The warranty's in there, covering nothing." },
         "Three drawers: TAXES, WARRANTIES and MISC. The plant on top is fake, and it's still not doing well.",
       ],
       use: [
@@ -294,6 +317,7 @@ const office: Room = {
           "You take the cable. You made it yourself, in 2009. It's the last thing you made.",
         ] },
       ],
+      talk: "You ask the plant if it needs water. It's plastic, but you can tell it was touched.",
       lick: "Cold, green and governmental.",
     },
     rack: {
@@ -316,7 +340,11 @@ const office: Room = {
           "You plug the server into itself. It asks if everything's OK, and it agrees with itself completely. You take that end back out.",
         ],
       },
-      lick: "You lick the server. It's running six degrees warmer now. It's never had a visitor.",
+      talk: [
+        { if: "rack_off", say: "You tell the server about your day. It's off. It's a much better listener this way." },
+        "You tell the server it's the last one left. It didn't need the pressure.",
+      ],
+      lick: "You lick the server. It warms up six degrees. It's never had a visitor.",
     },
     ups: {
       name: "battery backup", also: ["battery", "ups", "beeping box", "sticker", "box"], stand: 440, hand: "Open",
@@ -325,7 +353,7 @@ const office: Room = {
         "There's a sticker on it that says DO NOT OPEN. Under that there's a second sticker that says SERIOUSLY, MEL.",
       ] }],
       use: [{ seq: [
-        [{ sfx: "beep" }, "There's a sticker on it that says DO NOT OPEN. Under that there's a second sticker that says SERIOUSLY, MEL. You don't remember putting up either one."],
+        [{ sfx: "beep" }, "You get as far as the stickers. DO NOT OPEN. SERIOUSLY, MEL. It's nice to hear your name."],
         [{ scene: "zap" }, { die: "ups" }],
       ] }],
       talk: [{ do: [{ sfx: "beep" }, "You ask it to stop. It beeps. That was a no."] }],
@@ -340,6 +368,8 @@ const office: Room = {
         "Four for two hundred and thirteen. You move your feet, like that's been the problem.",
         "Five. You look around for a witness. The vacuum saw it.",
       ] }],
+      talk: "You tell the paper on the floor that it was close. None of it was close.",
+      lick: "You're licking a wastebasket before breakfast. It's a slow day for everybody.",
     },
     roomba: {
       name: "robot vacuum", also: ["vacuum", "roomba", "robot"], stand: 280, hand: "Push",
@@ -359,17 +389,21 @@ const office: Room = {
       name: "vacuum dock", also: ["dock", "charger", "charging dock"], stand: 262,
       look: "The vacuum's dock. It's four feet from the vacuum, and it doesn't know where it is either.",
       use: "You carry the vacuum over to its dock. It says 'Location not found' and drives back to the middle of the rug.",
+      talk: "You offer to introduce them. The vacuum's right there. They've only ever met online.",
       lick: "It tingles. It thinks you're home.",
     },
     rug: {
       name: "rug", also: ["carpet", "floor"],
       look: "A rug. The vacuum has cleaned the left half twice a day for three years.",
       use: "You lift up the corner. Floor. That's one mystery solved today.",
+      talk: "You apologize to the right half of the rug. It's been three years.",
+      lick: "You have a vacuum for that.",
     },
     coat: {
       name: "coat", also: ["jacket", "raincoat"], stand: 540, hand: "Try on",
       look: "Your coat. There's a receipt in the pocket for a DVD player.",
       use: "You try on the coat. It still fits, but it expects you to go places. You hang it back up.",
+      talk: "You tell the coat you're going out today. It's heard that before.",
       lick: "Moth.",
     },
     cable: {
@@ -383,11 +417,16 @@ const office: Room = {
         { if: ["door_open", "cable_door"], do: [...unplug, "You unplug the door and coil up the cable. The door doesn't notice. It's already made up its mind."] },
         { do: [...unplug, "You unplug it and coil it up. You're very good at coiling."] },
       ],
+      talk: "You say 'Hello?' into the cable. It's not that kind of wire.",
+      lick: "You lick the middle. Nothing gets out. It's a well-made cable.",
     },
     lock: {
       name: "smart lock", also: ["lock", "face", "port", "door lock"], stand: 576, person: true, hand: "Press",
-      look: "A smart lock with a little face. There's a network port underneath, for plugging the cloud in directly. The manual says it's decorative.",
-      use: tryDoor,
+      look: [
+        { if: { any: ["cable_door", "end_door"] }, say: "The smart lock, with your cable in its port. It's never been this well connected. It's smiling, but it was already smiling." },
+        "A smart lock with a little face. There's a network port underneath, for plugging the cloud in directly. The manual says it's decorative.",
+      ],
+      use: [{ if: "door_open", do: [["door", "You're all set, Mel Home Two! Out you go."], ...goOut] }, { do: [{ check: tryDoor }] }],
       talk: [{ if: "door_open", do: [["door", "Everything's OK! I have it in writing."]] }, { loop: [[["door", "Hi! I'm your door."]], [["door", "Still your door!"]]] }],
       topics: [],
       with: { cable: [{ do: cableInDoor }], end: endInDoor, "*": [{ do: [["door", "That isn't the cloud."]] }] },
@@ -397,10 +436,11 @@ const office: Room = {
       name: "front door", also: ["door", "exit", "way out", "outside"], stand: 576, hand: [{ if: "door_open", say: "Go out" }, { say: "Open" }],
       look: [
         { if: "door_open", say: "An open door, with a whole town behind it." },
+        { if: ["door_asked", "!cable_door", "!end_door"], say: "The front door. There's a smart lock on it, with a little face, and a little network port under the face." },
         "The front door, and past it, the outdoors. You've heard good things.",
       ],
-      use: tryDoor,
-      talk: [{ do: [["door", "Hi! I'm your door."]] }],
+      use: [{ do: [{ check: tryDoor }] }],
+      talk: [{ if: "door_open", do: [["door", "Everything's OK! I have it in writing."]] }, { do: [["door", "Hi! I'm your door."]] }],
       topics: [],
       with: { cable: [{ do: cableInDoor }], end: endInDoor, "*": [{ do: [["door", "That isn't the cloud."]] }] },
       lick: [{ do: [["door", "Thank you for your feedback."]] }],
@@ -480,13 +520,16 @@ const office: Room = {
 };
 
 office.things.door!.topics = office.things.lock!.topics = [
-  { say: "Let me out.", if: "!door_open", do: [["door", "I'd love to! I just need the cloud to tell me everything's OK."]] },
+  { say: "Let me out.", if: "!door_open", do: [{ check: [
+    { if: "cable_door", do: [{ check: tryDoor }] },
+    { do: [{ set: "door_asked" }, ["door", "I'd love to! I just need the cloud to tell me everything's OK."]] },
+  ] }] },
   { say: "What do you ask it, exactly?", do: [
     ["door", "I ask, 'Is everything OK?' If it says yes, I open."],
     ["door", "I don't ask follow-up questions."],
   ] },
-  { say: "How do you know it's really the cloud?", do: [["door", "It's on the other end of the wire. Who else would it be?"]] },
-  { say: "What if there's a fire?", do: [["door", "Then everything wouldn't be OK, would it."]] },
+  { say: "How do you know it's really the cloud?", do: [["door", "It'd be on the other end of the wire. Who else would it be?"]] },
+  { say: "What if there's a fire?", do: [["door", "Then everything wouldn't be OK."]] },
   { say: "Why do you call me Mel Home Two?", if: "door_asked", do: [["door", "It's the name on the wifi."], ["door", "Do you have another one?"]] },
   { say: "I own you.", do: [["door", "You own a license to me."], ["door", "It's a nice license."]] },
 ];

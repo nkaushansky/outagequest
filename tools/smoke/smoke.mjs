@@ -3,6 +3,7 @@
 //   3. dies every way         4. does it again by typing
 //   5. saves and comes back   6. plays on a phone, both ways up
 //   7. tries every verb on every thing
+//   8. does the things people do by accident
 import { build, preview } from "vite";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -90,7 +91,7 @@ await part("play: every ticket", "desktop", {}, async (g) => {
   await g.act("cable", "use");
   await g.use("cable", "lock");
   await g.tap("modem");
-  ok(has(await g.settle(), "private line"), "the wrong end of the wrong thing gets an answer");
+  ok(has(await g.settle(), "none of them mean yes"), "the wrong end of the wrong thing gets an answer");
   ok((await g.see()).items.includes("end"), "and he's still holding it");
   ok(has(await g.use("end", "lock"), "hoping you'd know"), "the door can't vouch for itself");
   ok(has(await g.use("end", "mel"), "very old cloud"), "his mouth isn't the cloud");
@@ -221,6 +222,21 @@ await part("save: and come back", "desktop", {}, async (g) => {
   await g.page.waitForTimeout(700);
   ok((await g.see()).items.includes("cable"), "a save code loads");
   await g.page.click("#menu");
+  await g.page.click("#m-save");
+  await g.page.evaluate((c) => {
+    const d = new DataTransfer();
+    d.setData("text", c + "\n");
+    document.querySelector("textarea").dispatchEvent(new ClipboardEvent("paste", { clipboardData: d, bubbles: true, cancelable: true }));
+  }, code);
+  ok((await g.page.inputValue("textarea")) === code, "pasting a code replaces the one that's there");
+  await g.page.click(".card .quiet");
+  await g.page.click("#tickets");
+  ok((await g.page.textContent(".tickets li:last-child")).includes("haven't been yet") && (await g.page.locator(".tickets li").count()) < tickets, "the ticket list doesn't give away the next room");
+  await g.page.mouse.move(6, 6);
+  await g.page.waitForTimeout(450);
+  await g.page.mouse.click(6, 6);
+  ok(!(await g.see()).card, "tapping off a card puts it away");
+  await g.page.click("#menu");
   await g.page.click("#m-hint");
   ok(!!(await g.settle()).words, "gives a hint");
 });
@@ -236,6 +252,135 @@ for (const size of ["phone", "sideways"])
     const wide = await g.page.evaluate(() => [document.documentElement.scrollWidth, innerWidth, document.documentElement.scrollHeight, innerHeight]);
     ok(wide[0] <= wide[1] && wide[2] <= wide[3], "nothing hangs off the screen", wide.join());
     await ending(g);
+  });
+
+// Everything here was a real bug, found by somebody's thumb.
+await part("fumble: things people do by accident", "desktop", {}, async (g) => {
+  const { page } = g;
+  await page.click("#t-new");
+  await page.waitForFunction(() => oq.ui.waiting && !oq.ui.justSpoke && !document.querySelector("#title"));
+  await page.click("#menu");
+  await page.click("#m-hint");
+  ok(!!(await g.see()).card, "asks for a hint in the middle of a line, and gets one");
+  await page.click(".card .go");
+  ok((await g.see()).waiting, "and the line's still waiting");
+  await g.settle();
+
+  await g.tap("cabinet");
+  await g.settle();
+  await page.click('[data-verb="use"]');
+  await page.waitForFunction(() => oq.ui.waiting && !oq.ui.justSpoke);
+  const first = (await g.see()).words;
+  await page.dblclick("#box .words");
+  const second = (await g.see()).words;
+  ok(second && second !== first, "a double tap turns one page, not two", `${first} / ${second}`);
+  await page.waitForTimeout(320);
+
+  await page.type("#line", "look at window");
+  await page.press("#line", "Enter");
+  ok((await g.settle()).said.join().includes("town"), "typing works with words up");
+  await g.type("use cable");
+  ok(await page.evaluate(() => oq.armed === "cable"), "'use cable' puts it in his hand");
+  await g.tap("lock");
+  await g.settle();
+  await g.tap("rack");
+  await g.settle();
+  await g.act("page", "use");
+  ok((await g.type("yes")).flags.includes("page_yes"), "a question can be answered by typing");
+  await g.act("door", "talk");
+  ok((await g.choose("Let me out")).flags.includes("door_open"), "'Let me out' works once the door believes it");
+  await g.choose("Never mind");
+  await g.act("door", "use");
+
+  await page.waitForTimeout(400);
+  await page.keyboard.down("ArrowRight");
+  await page.evaluate(() => dispatchEvent(new Event("blur")));
+  await page.waitForTimeout(200);
+  const at = await page.evaluate(() => oq.scene.mel.x);
+  await page.waitForTimeout(400);
+  ok(Math.abs((await page.evaluate(() => oq.scene.mel.x)) - at) < 4, "he stops walking when the window loses the keyboard");
+  await page.keyboard.up("ArrowRight");
+
+  await g.act("robot", "talk").catch(() => {});
+  await g.choose("Never mind");
+  await g.tap("robot");
+  await g.settle();
+  await page.click('[data-verb="talk"]');
+  await page.waitForFunction(() => oq.ui.picking || (oq.ui.waiting && !oq.ui.justSpoke));
+  if (await page.evaluate(() => oq.ui.waiting)) await page.dblclick("#box .more", { delay: 10 }).catch(() => {});
+  await page.waitForTimeout(150);
+  ok((await g.see()).picking, "a double tap on Continue doesn't pick an answer");
+  await g.choose("Never mind");
+
+  // Over again, halfway through a cutscene.
+  await g.tap("road");
+  await g.settle();
+  await page.click('[data-verb="use"]');
+  await page.waitForTimeout(500);
+  await page.click("#menu");
+  await page.click("#m-over");
+  await page.click(".card .go");
+  await page.waitForTimeout(2500);
+  const s = await page.evaluate(() => ({ hidden: oq.scene.mel.hidden, props: !!(oq.scene.over || oq.scene.under || oq.scene.behind), room: oq.state.room, cam: oq.scene.cam }));
+  ok(s.room === "office" && !s.hidden && !s.props && s.cam === 0, "starting over mid-cutscene leaves nothing behind", JSON.stringify(s));
+  await g.settle();
+  await g.act("hoodie", "use");
+  await page.reload();
+  await page.waitForSelector("#t-continue");
+  await page.click("#t-new");
+  ok(!!(await g.see()).card, "the title asks before it throws a game away");
+  await page.click(".card .quiet");
+  await page.click("#t-continue");
+  await page.waitForTimeout(800);
+  ok((await g.see()).flags.includes("worn"), "and takes no for an answer");
+});
+
+for (const size of ["short", "small"])
+  await part(`${size}: words fit on a real phone`, size, {}, async (g) => {
+    const { page } = g;
+    await g.start();
+    await page.evaluate(async () => {
+      oq.state.flags = new Set(["intro", "street_seen", "ticket_read", "ticket_taken", "tag_taken", "boat_taken", "banner_taken", "robot_done", "door_open"]);
+      oq.state.items = ["ticket", "boat", "tag", "banner"];
+      oq.state.room = "street";
+      oq.state.at = { x: 500, y: 312, flip: false };
+      await oq.show();
+    });
+    const look = () => page.evaluate(() => {
+      const t = document.querySelector("#talk"), r = t.getBoundingClientRect(), m = document.querySelector("#box .more")?.getBoundingClientRect(), menu = document.querySelector("#menu").getBoundingClientRect();
+      return { over: t.scrollHeight - t.clientHeight, more: !m || (m.bottom <= r.bottom + 1 && m.top >= r.top), menu: innerWidth - menu.right, stage: document.querySelector("#stage").offsetHeight };
+    });
+    const cut = [];
+    let worst = 0;
+    for (const id of ["walts", "merle", "truck", "robot", "postcard", "tv", "radios", "window", "flamingo"]) {
+      await g.tap(id);
+      for (let i = 0; i < 8; i++) {
+        const v = await g.see();
+        if (v.words) {
+          const l = await look();
+          worst = Math.max(worst, l.over);
+          if (l.over > (size === "short" ? 2 : 40) || !l.more) cut.push(`${id}: ${l.over}px over, button ${l.more ? "in" : "out"}`);
+          if (l.menu > 14) cut.push(`${id}: menu button ${l.menu}px from the edge`);
+        }
+        if (v.card === "doc") await page.click("#putdown");
+        else if (v.waiting) await page.evaluate(() => oq.ui.advance());
+        else if (!v.busy) break;
+        await page.waitForTimeout(60);
+      }
+    }
+    ok(!cut.length, `four things in his pockets, and the words still fit (worst ${worst}px)`, cut.join(" | "));
+    await g.act("merle", "talk");
+    const seen = await page.evaluate(() => {
+      const r = document.querySelector("#talk").getBoundingClientRect();
+      return [...document.querySelectorAll(".picks button")].filter((b) => b.getBoundingClientRect().bottom <= r.bottom + 1).length;
+    });
+    ok(seen >= (size === "short" ? 3 : 2), `${seen} answers show without scrolling`);
+    // Turn it sideways with the view dragged all the way over.
+    await page.evaluate(() => (oq.scene.panTo = oq.scene.clampCam(9999)));
+    await page.waitForTimeout(900);
+    await page.setViewportSize({ width: 664, height: 390 });
+    await page.waitForTimeout(900);
+    ok(await page.evaluate(() => oq.scene.cam + oq.scene.vw <= oq.scene.room.width + 1), "turning the phone doesn't run the view off the end of the street");
   });
 
 await part("sweep: every verb on every thing", "desktop", { reducedMotion: "reduce" }, async (g) => {

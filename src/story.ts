@@ -1,6 +1,6 @@
 // Everything that isn't in a room: what's in Mel's pockets, who can talk,
 // how it ends for him, and what the narrator says when a room has nothing.
-import type { Cond, Death, Item, Person, Room, Thing, Verb } from "./types";
+import type { Cond, Death, Item, Person, Room, Thing, Ticket, Verb } from "./types";
 import { INK, at, circ, path, rect, text } from "./art/kit";
 import { brayden, craig, doorFace, merle, pumpFace, robot } from "./art/cast";
 import office, { TICKET, mouth } from "./rooms/office";
@@ -16,7 +16,7 @@ export const ITEMS: Record<string, Item> = {
     name: "network cable", also: ["cable", "wire", "ethernet", "ethernet cable"],
     icon: circ(23, 25, 15, "none", { s: 9 }) + circ(23, 25, 15, "none", { s: 5, sc: "#3f9be8" }) + circ(23, 25, 9, "none", { s: 5 }) + circ(23, 25, 9, "none", { s: 2.4, sc: "#3f9be8" }) +
       at(37, 37, rect(-5, -4, 11, 9, "#e9f1fb", { s: 2 }) + path("M-1,-4 v4 M2,-4 v4", "none", { s: 1.2, sc: "#c98a3a" }), 1, 40),
-    look: "Fourteen feet of network cable. You made it yourself, in 2009. It's the last thing you made.",
+    look: "Fourteen feet of network cable. It'll connect any two things in this room. One of them could be you.",
     lick: "Both ends click on your tongue. You now have a connection.",
     miss: "You check it for somewhere to plug in a cable. You check for longer than you should.",
   },
@@ -40,26 +40,43 @@ export const ITEMS: Record<string, Item> = {
   ticket: {
     name: "old ticket", also: ["ticket", "printout"],
     icon: at(24, 24, path("M-14,-19 h28 v38 h-28z", "#fffaf0", { s: 2.4 }) + path("M-14,-19 h28 v6 h-28z", "#2f8f83", { s: 0 }) + path("M-9,-7 h18 M-9,-2 h18 M-9,3 h11", "none", { s: 2, sc: "#9a8f80" }) + path("M-9,9 h18 v6 h-18z", "none", { s: 2, sc: "#b22a22" }), 1, -8),
-    look: [{ do: [{ doc: TICKET }, "You've carried it since the house. It's the nicest thing you've ever written."] }],
-    lick: "Six-year-old toner. It's aged better than the ticket did.",
+    held: "It's the best thing you ever wrote. They closed it in four minutes.",
+    look: [{ do: [{ doc: TICKET }] }],
+    lick: "Six years of being right. It tastes like toner.",
+    miss: [{ loop: [
+      "You hold up the ticket. That's two that have seen it now. The first one closed it.",
+      "You hold up the ticket and wait to be told you were right. It isn't going to be here.",
+    ] }],
   },
   boat: {
     name: "boat picture", also: ["boat", "picture", "sailboat"],
     icon: rect(4, 8, 40, 32, "#a0653a", { s: 2.4 }) + rect(8, 12, 32, 24, "#8fd0ea", { s: 1.6 }) + path("M8,30 q8,-4 16,0 t16,0 v6 h-32z", "#2f7fb0", { s: 0 }) + path("M17,28 h15 l-4,5 h-8z", "#c8394a", { s: 1.6 }) + path("M24,27 v-13 l8,11z", "#fff", { s: 1.6 }),
-    look: "A picture of a sailboat. The people in it look like they've never reset anything.",
+    look: "A picture of a sailboat. You can't see who's on it, but you can tell they've never reset a password.",
     lick: "Glass. The sea remains a mystery.",
+    miss: [{ loop: [
+      "You hold the boat up against it. It's an improvement, but not one you can leave here.",
+      "You check for a nail to hang it on. There isn't one. There's never one when you're holding a boat.",
+    ] }],
   },
   tag: {
     name: "price tag", also: ["tag", "price", "twelve dollar tag"],
     icon: at(24, 25, path("M-19,0 L-9,-13 H19 V13 H-9Z", "#ffd166", { s: 2.4 }) + circ(-10, 0, 2.8, INK, { s: 0 }) + path("M-11,0 q-8,-14 0,-20", "none", { s: 1.8 }) + text("$12", 6, 6, 15, INK, { align: "middle" }), 1, -10),
-    look: "It says $12. It doesn't say for what, which is the trouble with most prices.",
+    look: "It says $12. Away from the flamingo, it could be for anything.",
     lick: "String, and a little flamingo.",
+    miss: [{ loop: [
+      "You hold the tag up to it. Twelve dollars. Somebody'd be getting robbed, and you can't tell who.",
+      "You try the tag on it, stand back, and squint. Twelve dollars. No.",
+    ] }],
   },
   banner: {
     name: "LAST DAY sign", also: ["sign", "last day", "banner", "last day banner"],
     icon: at(24, 25, path("M-21,-13 Q0,-9 21,-14 L20,12 Q0,15 -20,12Z", "#ff5547", { s: 2.4 }) + text("LAST", 0, -1, 11.5, "#fff6ea", { align: "middle" }) + text("DAY!", 0, 10, 11.5, "#ffd166", { align: "middle" }), 1, -6),
-    look: "LAST DAY! It's been right about that zero times, but it's never lost confidence.",
+    look: "LAST DAY! It's never been right, and it's never lost confidence.",
     lick: "Thirty years of weather. It's holding up better than the mattresses.",
+    miss: [{ loop: [
+      "You hold the sign up to it. LAST DAY! That seems like a lot to put on it. You take the sign away.",
+      "LAST DAY! Nothing around here hurries.",
+    ] }],
   },
 };
 
@@ -86,7 +103,30 @@ export const DEATHS: Record<string, Death> = {
   lick_ups: { title: "Taste test", text: "Pennies, then purple, then nothing.", button: "Rinse", hint: "The same box. You know what you did." },
   road: { title: "Hourly service", text: "This road gets one car an hour. That was it.", button: "Look both ways", hint: "Main Street is very quiet." },
   robot: { title: "Out for delivery", text: "Your package has arrived in the road. How did we do?", button: "Return to sender", hint: "Some packages climb on by themselves." },
-  tv: { title: "Died of exposure", text: "You were exposed to Brayden for six straight minutes.", button: "Change the channel", hint: "Television's bad for you." },
+  tv: { title: "Died of exposure", text: "You were exposed to Brayden for six straight minutes.", button: "Change the channel", hint: "There's a man on television who won't stop. You could, though." },
+};
+
+// ---------------------------------------------------------- what got done
+
+export const TICKETS: Record<string, Ticket> = {
+  hoodie: { title: "User is cold", fix: "Applied cat.", hint: "It's a little cold in here, and something on your chair has a cat on it." },
+  drawer: { title: "Drawer sticks shut", fix: "It now sticks open. Closing this one anyway.", hint: "Something in the office has been holding out on you since 2009." },
+  door: { title: "Front door won't open", fix: "It isn't broken. It's worried.", hint: "Try going outside. Just try it." },
+  wire: { title: "The cloud's too far away", fix: "Moved it to the closet.", hint: "The front door wants to talk to the cloud. You have a closet." },
+  page: { title: "Status page says NO", fix: "Changed it to YES. Nothing else was changed.", hint: "One of your monitors will take your word for anything." },
+  out: { title: "User trapped in own home", fix: "Lied to door.", hint: "There's a whole town out there." },
+  ticket: { title: "What if Walt goes on vacation?", fix: "Reopened. Six years late, but reopened.", hint: "Your oldest one. It's on the corkboard." },
+  rack: { title: "Last working website in the world", fix: "Turned it off.", hint: "There's one server left on Earth that works. You have a thumb." },
+  everybody: { title: "Is it just me?", fix: "It's everybody.", hint: "Nobody's really blamed the modem until they've plugged straight into it." },
+  dialup: { title: "Strange noise on the line", fix: "It was you.", hint: "A cable has two ends, and you do a very good modem." },
+  tag: { title: "Flamingo overpriced", fix: "Removed the price.", hint: "Somebody on Main Street has been marked down." },
+  postcard: { title: "Where's Walt?", fix: "The beach.", hint: "There's mail for everybody, and you're everybody." },
+  quarter: { title: "Meter won't take cash", fix: "Meter has never seen cash. Showed it some.", hint: "You could pay for parking. You don't have a car, but you could pay." },
+  robot: { title: "Package delayed", fix: "Package was already there.", hint: "Somebody on Main Street is closer than it thinks." },
+  banner: { title: "Store has been closing since 1994", fix: "Took the sign down. Store's still open.", hint: "The last day could end today, if you could reach it." },
+  craig: { title: "User can't cross the road", fix: "User was running.", hint: "Somebody's waiting for permission. Read him the sign again, slowly." },
+  ride: { title: "Headquarters is eleven miles away", fix: "Asked a person.", hint: "One thing on this street still runs. You could just ask." },
+  pumped: { title: "Pump won't pump", fix: "Told it what it wanted to hear.", hint: "Pump 2 only wants what everybody wants." },
 };
 
 // ------------------------------------------------------ when there's nothing
@@ -94,10 +134,13 @@ export const DEATHS: Record<string, Death> = {
 export const MEL: Thing = {
   name: "Mel", also: ["me", "myself", "self", "you", "pajamas", "tie", "pants", "slippers"], hand: "Pat down",
   look: [
-    { if: "worn", loop: ["That's you, in a hoodie, a tie and pajama bottoms. Each part made sense at the time.", "Still you. You checked because you were hoping."] },
-    { loop: ["That's you. Shirt, tie, pajama bottoms. The webcam stops at the belt, and so did you.", "Still you. You checked because you were hoping."] },
+    { if: "worn", loop: ["That's you, in a hoodie, a tie and pajama bottoms. Each part made sense at the time.", "Still you. Up since yesterday, no outages."] },
+    { loop: ["That's you. Shirt, tie, pajama bottoms. The webcam stops at the belt, and so did you.", "Still you. Up since yesterday, no outages."] },
   ],
-  use: "You pat yourself down. No signal, no keys, some lint.",
+  use: [
+    { if: { any: ["has:cable", "has:end", "has:ticket", "has:boat", "has:tag", "has:banner"] }, say: "You pat yourself down. It's all still in there. None of it's keys." },
+    "You pat yourself down. No signal, no keys, some lint.",
+  ],
   talk: "You give yourself a little pep talk. It's mostly pauses.",
   lick: "Coffee, mostly.",
   with: { end: mouth },
@@ -106,20 +149,20 @@ export const MEL: Thing = {
 export const DEFAULTS: Record<Verb | "with" | "gone", string[]> = {
   look: ["You look at it. It lets you."],
   use: [
-    "You poke it. It stays how it was.",
+    "You poke it. It has now been poked.",
     "You try it. Nothing happens, and it does it very confidently.",
-    "You're IT support. You could turn it off and on again, if it had either.",
+    "You look for an off switch, out of habit. It doesn't have one. It must be nice.",
   ],
   talk: [
     "You say hello. You wait a polite amount of time.",
-    "It doesn't answer. You've had whole meetings like this.",
+    "It doesn't answer. You leave it a voicemail, out loud.",
     "You ask if it's tried restarting. It's the only thing you know how to say to strangers.",
   ],
   lick: [
-    "It tastes the way it looks.",
     "You lick it. Nobody stops you, and that's sort of the whole problem.",
     "Salty. That might've been you.",
-    "You've had worse. You've had the cafeteria.",
+    "You've had worse delivered.",
+    "You lick it. Now it's yours, by the oldest rule there is.",
   ],
   with: [
     "You hold one up to the other. They've got nothing in common.",
@@ -137,13 +180,16 @@ export const HINTS: { room?: string; if?: Cond; say: string[] }[] = [
   { room: "office", if: ["!door_open", "end_door"], say: ["The door will believe whoever's on the other end of that cable. Think of somebody in this room who knows how to say yes.", "Plug the other end into the server in the closet."] },
   { room: "office", if: ["!door_open", "end_rack"], say: ["That's a computer with an opinion about whether everything's OK. Who in this room keeps asking?", "Plug the other end into the front door."] },
   { room: "office", if: ["!door_open", "!has:cable", "!cable_door", "!cable_modem"], say: ["The door wants to talk to the cloud. There's a place to plug one in, right under its face.", "You need a cable. The file cabinet's been trying to tell you about its bottom drawer."] },
+  { room: "office", if: ["!door_open", "cable_modem"], say: ["The modem isn't doing anything with that cable. Neither is anybody else.", "Unplug the cable from the modem. You need it for the door."] },
   { room: "office", if: ["!door_open", "!cable_door"], say: ["The door has never met the cloud. It wouldn't know it from any other computer.", "Run the cable from the front door to the server in the closet."] },
   { room: "office", if: ["!door_open", "rack_off"], say: ["The door's plugged into a computer that's off.", "Turn the server back on."] },
+  { room: "office", if: ["!door_open", "page_yes"], say: ["The page says YES now. The door doesn't know that. It only asks when somebody tries to leave.", "Open the front door."] },
   { room: "office", if: ["!door_open"], say: ["The door's asking your server if everything's OK. Your server only knows what you've told it.", "Edit the status page on the third monitor. Tell it YES."] },
+  { room: "office", if: ["pump_rules", "!boat_taken"], say: ["The pump thinks you want a boat. It got that idea from something on your wall.", "Take the boat picture down."] },
   { room: "office", say: ["The front door's open. It's the one with the town behind it."] },
   { if: "pumped", say: ["Merle's got gas. Get in the truck."] },
-  { if: "!merle_asked", say: ["Headquarters is eleven miles away, and there's exactly one thing on this street that runs.", "Talk to Merle, in the truck."] },
-  { if: "!pump_rules", say: ["The pump wants something before it'll pump. You could ask it what.", "Talk to the pump. Ask it what counts as an ad."] },
+  { if: "!merle_asked", say: ["Headquarters is eleven miles away, and there's exactly one thing on this street that runs.", "Talk to Merle, in the truck. Ask him to drive you to Cumulonimbus."] },
+  { if: ["!pump_rules", "!ad_boat", "!ad_tag", "!ad_last"], say: ["The pump wants something before it'll pump. You could ask it what.", "Talk to the pump. Ask it what counts as an ad."] },
   { if: ["!ad_boat", "!has:boat"], say: ["The pump thinks you want a boat. It has a reason. You know where the reason is hanging.", "Go back home and take the boat picture off the wall."] },
   { if: ["!ad_tag", "!has:tag"], say: ["An ad needs a price. Somebody on this street is selling something.", "Take the price tag off the flamingo."] },
   { if: ["!ad_last", "!has:banner", "!robot_done"], say: [
@@ -152,7 +198,7 @@ export const HINTS: { room?: string; if?: Cond; say: string[] }[] = [
     "The 40's over the automatic door. Once you've read it, tell the robot that's where it is.",
   ] },
   { if: ["!ad_last", "!has:banner"], say: ["The robot isn't going anywhere now. Take the sign down."] },
-  { say: ["You've got everything an ad needs. There's a frame on top of the pump.", "Put the boat, the price tag and the LAST DAY sign in the frame."] },
+  { say: ["You've got everything an ad needs. There's a frame on top of the pump.", "It takes a boat, a price and a LAST DAY. Whatever's still in your pocket goes in the frame."] },
 ];
 
 // --------------------------------------------- for people who type at it
@@ -173,7 +219,7 @@ export const SAYINGS: Record<string, string> = {
   xyzzy: "A hollow voice says, 'Have you tried the knowledge base?'",
   reboot: "You close your eyes for five seconds and open them. Same Tuesday.",
   quit: "You can't quit. You've looked into it.",
-  hello: "Hello. It's nice to be asked.",
+  hello: "Hello. That's one more than you usually get.",
   "sing": "You hum a little. It's the hold music.",
   wait: "You wait. You're a professional.",
   jump: "You jump. Your slippers stay where they are, and then you're back in them.",

@@ -83,6 +83,8 @@ export interface Item {
   /** Drawn in a 48x48 box. */
   icon: string;
   look: Response;
+  /** Said when he takes it out to use it. Default: `look`. */
+  held?: Response;
   lick?: Response;
   /** Tried on something that has no opinion about it. */
   miss?: Response;
@@ -163,6 +165,15 @@ export interface Room {
   ways?: Record<string, string>;
   scenes?: Record<string, (s: Stage) => Promise<void>>;
   things: Record<string, Thing>;
+}
+
+/** One job done. Counted wherever a script says { ticket: id }. */
+export interface Ticket {
+  title: string;
+  /** How it was closed. */
+  fix: string;
+  /** For the list, while it's open. Never a spoiler. */
+  hint: string;
 }
 
 export interface Death {

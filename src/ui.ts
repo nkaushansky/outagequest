@@ -33,8 +33,12 @@ export const ICONS: Record<Verb | "menu" | "next", string> = {
 export interface UICallbacks {
   verb(v: Verb): void;
   item(id: string): void;
-  command(text: string): void;
+  /** False if it can't be dealt with right now. */
+  command(text: string): boolean;
   menu(): void;
+  tickets(): void;
+  /** Picked from the list of things in the room. */
+  thing(id: string): void;
   steer(key: string, down: boolean): void;
   /** Nothing is waiting, and the player tapped the words. */
   dismiss(x: number, y: number): void;
@@ -47,7 +51,9 @@ export class UI {
   private hoverEl = el("div", { id: "hover", hidden: true });
   private acts = el("div", { id: "acts" });
   private bag = el("div", { id: "bag", role: "group", "aria-label": "In your pockets" });
-  private tickets = el("div", { id: "tickets" });
+  private tickets = el("button", { id: "tickets", click: () => this.cb.tickets() });
+  /** Everything in the picture, for anybody playing without the picture. */
+  private list = el("div", { id: "things", role: "group", "aria-label": "What you can see" });
   private input = el("input", { id: "line", type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: "false", "aria-label": "Type a command", placeholder: "or type it, like it's 1989: open door, lick modem" });
   private go: (() => void) | null = null;
   private picked: ((i: number) => void) | null = null;
@@ -62,21 +68,21 @@ export class UI {
     const form = el("form", { id: "cmd", submit: (e) => {
       e.preventDefault();
       const t = this.input.value.trim();
-      this.input.value = "";
-      if (this.go && !t) this.advance();
-      else if (t) this.cb.command(t);
+      if (!t) return void (this.go && !this.justSpoke && this.advance());
+      if (this.cb.command(t)) this.input.value = "";
+      else this.box.querySelector(".picks")?.animate([{ transform: "translateX(-5px)" }, { transform: "translateX(5px)" }, {}], 180);
     } }, el("label", { for: "line" }, ">"), this.input);
     const deck = el("div", { id: "deck" }, this.acts, this.bag,
       el("div", { id: "meta" }, this.tickets, el("button", { class: "tool", id: "menu", "aria-label": "Menu", click: () => this.cb.menu() }, svg("0 0 32 32", ICONS.menu))));
     this.stage.append(this.hoverEl);
-    root.append(this.stage, this.talk, deck, form);
+    root.append(this.stage, this.list, this.talk, deck, form);
     place();
     tall.addEventListener("change", place);
     this.talk.hidden = false;
     this.box.addEventListener("click", (e) => {
-      if ((e.target as HTMLElement).closest(".picks")) return;
+      if ((e.target as HTMLElement).closest(".picks") || this.justSpoke) return;
       if (this.go) this.advance();
-      else if (!this.box.querySelector(".picks") && !this.justSpoke) this.cb.dismiss(e.clientX, e.clientY);
+      else if (!this.picking) this.cb.dismiss(e.clientX, e.clientY);
     });
     addEventListener("keydown", (e) => this.keydown(e));
     addEventListener("keyup", (e) => this.cb.steer(e.key, false));
@@ -86,15 +92,15 @@ export class UI {
   private keydown(e: KeyboardEvent): void {
     if (this.cardOpen || e.ctrlKey || e.metaKey || e.altKey) return;
     const typing = document.activeElement === this.input;
-    const onButton = document.activeElement instanceof HTMLButtonElement;
+    const onButton = document.activeElement instanceof HTMLButtonElement && document.activeElement !== this.box.querySelector(".more");
     if (e.key.startsWith("Arrow") && !(typing && this.input.value)) {
       this.cb.steer(e.key, true);
       e.preventDefault();
       return;
     }
-    if (this.go && ((e.key === " " && !(typing && this.input.value)) || e.key === "Escape" || (e.key === "Enter" && !typing)) && !onButton) {
+    if (this.go && (e.key === "Escape" || (!onButton && ((e.key === " " && !(typing && this.input.value)) || (e.key === "Enter" && !typing))))) {
       e.preventDefault();
-      this.advance();
+      if (!this.justSpoke) this.advance();
       return;
     }
     const picks = [...this.box.querySelectorAll<HTMLButtonElement>(".picks button")];
@@ -149,19 +155,30 @@ export class UI {
       this.box.append(face);
       said.append(el("div", { class: "who" }, p.name));
     }
-    said.append(el("div", { class: "words" }, text));
+    const words = el("div", { class: "words" }, text);
+    if (more) words.append(" ", el("button", { class: "more", "aria-label": "Continue" }, svg("0 0 16 16", ICONS.next)));
+    said.append(words);
     this.box.append(said);
     this.said = performance.now();
+    this.squeeze();
     this.talk.scrollTop = 0;
     this.box.scrollTop = 0;
-    if (!more) return Promise.resolve();
-    this.box.append(el("button", { class: "more", "aria-label": "Continue" }, svg("0 0 16 16", ICONS.next)));
-    return new Promise((ok) => (this.go = ok));
+    return more ? new Promise((ok) => (this.go = ok)) : Promise.resolve();
+  }
+
+  /** Short phones: shrink the words a little before making anybody scroll. */
+  private squeeze(): void {
+    this.box.classList.remove("snug", "tight");
+    if (this.box.parentNode !== this.talk) return;
+    for (const c of ["snug", "tight"]) {
+      if (this.talk.scrollHeight <= this.talk.clientHeight) return;
+      this.box.classList.add(c);
+    }
   }
 
   /** Was that tap too quick to have been meant for these words? */
   get justSpoke(): boolean {
-    return performance.now() - this.said < 120;
+    return performance.now() - this.said < 300;
   }
 
   /** Offer choices under whatever was just said. -1 if they're taken away. */
@@ -178,6 +195,17 @@ export class UI {
         } }, o.label)));
       (this.box.querySelector(".said") ?? this.box).append(list);
     });
+  }
+
+  /** Somebody typed their answer instead of tapping it. */
+  answer(raw: string): boolean {
+    const t = raw.toLowerCase().replace(/[^a-z0-9 ]/g, "").trim();
+    const picks = [...this.box.querySelectorAll<HTMLButtonElement>(".picks button")];
+    const said = picks.map((b) => (b.textContent ?? "").toLowerCase().replace(/[^a-z0-9 ]/g, ""));
+    const i = [said.indexOf(t), said.findIndex((s) => s.startsWith(t)), said.findIndex((s) => ` ${s} `.includes(` ${t} `))].find((n) => n >= 0);
+    if (!t || i === undefined) return false;
+    picks[i]!.click();
+    return true;
   }
 
   unpick(): void {
@@ -215,20 +243,38 @@ export class UI {
 
   focus(name: string, verbs: [Verb, string][], hint?: string): void {
     this.acts.replaceChildren(el("div", { id: "focus" }, name, ...(hint ? [el("small", {}, hint)] : [])), ...verbs.map(([v, label]) =>
-      el("button", { class: "verb", "data-verb": v, "aria-label": label, title: label, click: () => this.cb.verb(v) }, svg("0 0 32 32", ICONS[v]), el("span", {}, label))));
+      el("button", { class: "verb", "data-verb": v, "aria-label": label, title: label, click: (e) => {
+        // A mouse is done with it. Space should turn the page, not press it again.
+        if ((e as MouseEvent).detail) (e.currentTarget as HTMLElement).blur();
+        this.cb.verb(v);
+      } }, svg("0 0 32 32", ICONS[v]), el("span", {}, label))));
   }
 
   items(list: { id: string; name: string; icon: string }[], armed: string | null): void {
+    const held = (document.activeElement as HTMLElement | null)?.dataset?.item;
     this.bag.replaceChildren(...list.map((i) => {
       const b = el("button", { class: "item" + (this.bagWas.includes(i.id) ? "" : " new"), "data-item": i.id, "aria-label": i.name, title: i.name, "aria-pressed": String(armed === i.id), click: () => this.cb.item(i.id) });
       b.append(svg("0 0 48 48", i.icon));
       return b;
     }));
+    const fresh = this.bag.querySelector<HTMLElement>(".new");
+    if (fresh) this.bag.scrollLeft = fresh.offsetLeft - this.bag.offsetLeft;
+    if (held) this.bag.querySelector<HTMLElement>(`[data-item="${held}"]`)?.focus();
     this.bagWas = list.map((i) => i.id);
   }
 
+  things(list: { id: string; name: string }[]): void {
+    const sig = list.map((t) => t.id).join();
+    if (this.list.dataset.sig === sig) return;
+    const held = (document.activeElement as HTMLElement | null)?.dataset?.thing;
+    this.list.dataset.sig = sig;
+    this.list.replaceChildren(...list.map((t) => el("button", { "data-thing": t.id, click: () => this.cb.thing(t.id) }, t.name)));
+    if (held) this.list.querySelector<HTMLElement>(`[data-thing="${held}"]`)?.focus();
+  }
+
   score(n: number, total: number, up: boolean): void {
-    this.tickets.replaceChildren("Tickets closed", el("b", {}, `${n} of ${total}`));
+    this.tickets.replaceChildren("Tickets", el("i", {}, " closed"), el("b", {}, `${n} of ${total}`));
+    this.tickets.setAttribute("aria-label", `Tickets closed: ${n} of ${total}`);
     if (up) {
       this.tickets.classList.add("up");
       setTimeout(() => this.tickets.classList.remove("up"), 1200);
@@ -237,16 +283,25 @@ export class UI {
 
   // ---- cards -----------------------------------------------------------------
 
+  /** Only the front thing gets the keyboard. */
+  private front(): void {
+    const up = [...this.root.children].filter((n) => n.matches(".card, #title:not(.leave)")).pop();
+    for (const n of this.root.children) n.toggleAttribute("inert", !!up && n !== up && !n.matches("#title.leave"));
+    this.cardOpen = !!up;
+  }
+
   /** A modal card. Resolves when something inside calls `close`. */
   private card<T>(build: (close: (v: T) => void) => HTMLElement, escape?: T): Promise<T> {
     return new Promise((ok) => {
       const back = document.activeElement as HTMLElement | null;
-      this.cardOpen = true;
+      const born = performance.now();
+      let mouse = false;
       const close = (v: T) => {
         removeEventListener("keydown", onKey);
         wrap.remove();
-        this.cardOpen = false;
-        back?.focus?.();
+        this.front();
+        // Give the keyboard its place back, if it was the keyboard's.
+        if (!mouse) back?.focus?.();
         ok(v);
       };
       const onKey = (e: KeyboardEvent) => {
@@ -257,11 +312,16 @@ export class UI {
         e.preventDefault();
         f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length]?.focus();
       };
-      const wrap = el("div", { class: "card", role: "dialog", "aria-modal": "true" });
+      const wrap = el("div", { class: "card", role: "dialog", "aria-modal": "true", pointerdown: () => (mouse = true), click: (e) => {
+        // Tapping off the edge of a card puts it away, if it's the kind you can put away.
+        if (escape !== undefined && performance.now() - born > 400 && !(e.target as HTMLElement).closest(".sheet, .doc, button")) close(escape);
+      } });
       wrap.append(build(close));
+      wrap.setAttribute("aria-label", wrap.querySelector("h2")?.textContent ?? "A piece of paper");
       this.root.append(wrap);
+      this.front();
       addEventListener("keydown", onKey);
-      wrap.querySelector<HTMLElement>("button")?.focus();
+      wrap.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
     });
   }
 
@@ -278,7 +338,7 @@ export class UI {
       if (d.title) page.append(el("h2", {}, d.title));
       page.append(...d.lines.map((t) => el("p", {}, t)));
       if (d.foot) page.append(el("div", { class: "foot" }, d.foot));
-      return el("div", { class: "under", click: (e) => { if (e.target === e.currentTarget) close(); } }, page, el("button", { class: "go", id: "putdown", click: () => close() }, "Put it down"));
+      return el("div", { class: "under" }, page, el("button", { class: "go", id: "putdown", click: () => close() }, "Put it down"));
     }, true).then(() => {});
   }
 
@@ -292,11 +352,23 @@ export class UI {
       el("button", { class: "go", click: () => close(true) }, button), ...(second ? [el("button", { class: "quiet", click: () => close(false) }, second)] : [])), false);
   }
 
+  /** Are you sure? */
+  over(): Promise<boolean> {
+    return this.note("Start over?", [el("p", {}, "You'll lose your tickets and your pockets. You keep the ways you've died. Those are yours.")], "Start over", "Never mind");
+  }
+
   /** The save string, to take with you or bring back. */
   code(now: string, load: (s: string) => boolean): Promise<void> {
     return this.card<boolean>((shut) => {
       const area = el("textarea", { class: "code", rows: "5", spellcheck: "false", "aria-label": "Save code" });
       area.value = now;
+      // It's full of the current one. Nobody means "paste this into the middle."
+      area.addEventListener("paste", (e) => {
+        const t = e.clipboardData?.getData("text");
+        if (!t) return;
+        e.preventDefault();
+        area.value = t.trim();
+      });
       const say = el("p", { class: "count", role: "status" }, "Copy this somewhere that isn't a computer. Or paste an old one in and load it.");
       return el("div", { class: "sheet" }, el("h2", {}, "Your progress, in full"), area, say,
         el("button", { class: "go", id: "copy", click: () => {
@@ -313,20 +385,23 @@ export class UI {
   title(art: string, logo: string, saved: boolean): Promise<"new" | "continue"> {
     const uri = (s: string, box: string) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}">${DEFS}${s}</svg>`);
     return new Promise((ok) => {
-      this.cardOpen = true;
       const done = (v: "new" | "continue") => {
         t.classList.add("leave");
-        this.cardOpen = false;
+        this.front();
         setTimeout(() => t.remove(), 520);
         ok(v);
+      };
+      const anew = async () => {
+        if (!saved || (await this.over())) done("new");
       };
       const t = el("div", { id: "title" },
         el("img", { class: "art", alt: "", src: uri(art, "0 0 1280 720") }),
         el("img", { class: "logo", alt: "Outage Quest", src: uri(logo, "0 0 900 270") }),
         el("div", { class: "start" },
           ...(saved ? [el("button", { class: "go", id: "t-continue", click: () => done("continue") }, "Back to work")] : []),
-          el("button", { class: "go" + (saved ? " second" : ""), id: "t-new", click: () => done("new") }, saved ? "Start over" : "Go to work")));
+          el("button", { class: "go" + (saved ? " second" : ""), id: "t-new", click: () => void anew() }, saved ? "Start over" : "Go to work")));
       this.root.append(t);
+      this.front();
       t.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
     });
   }

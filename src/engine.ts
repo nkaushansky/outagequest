@@ -4,28 +4,32 @@ import type { Choice, Entry, Response, Room, Step, Thing, Verb } from "./types";
 import { GameState, type Snapshot } from "./state";
 import { passes, resolve } from "./resolver";
 import { norm, parse, type Noun } from "./parser";
-import { clearLocal, decodeSave, encodeSave, writeLocal, type SaveData } from "./save";
+import { decodeSave, encodeSave, writeLocal, type SaveData } from "./save";
 import { Scene } from "./scene";
 import { Sound } from "./audio";
 import { UI, el } from "./ui";
-import { DEATHS, DEFAULTS, END, HINTS, ITEMS, LOST, MEL, PEOPLE, ROOMS, SAYINGS, START, SUDO } from "./story";
+import { DEATHS, DEFAULTS, END, HINTS, ITEMS, LOST, MEL, PEOPLE, ROOMS, SAYINGS, START, SUDO, TICKETS } from "./story";
 
 type Focus = { kind: "thing" | "item"; id: string } | null;
 
-/** Every ticket in the game, counted off the content itself. */
-function countTickets(): Set<string> {
-  const found = new Set<string>();
+/** Every ticket in the game and the room it's in, read off the content itself. */
+function countTickets(): Map<string, string> {
+  const found = new Map<string, string>();
+  let room = "";
   const dig = (v: unknown): void => {
     if (Array.isArray(v)) v.forEach(dig);
     else if (v && typeof v === "object")
       for (const [k, x] of Object.entries(v)) {
         // In a `with`, "ticket" is the piece of paper.
         if (k === "with") dig(Object.values(x as object));
-        else if (k === "ticket" && typeof x === "string") found.add(x);
+        else if (k === "ticket" && typeof x === "string") found.set(x, found.get(x) ?? room);
         else dig(x);
       }
   };
-  dig([ROOMS, MEL]);
+  for (const [id, r] of [...Object.entries(ROOMS), [START, MEL] as const]) {
+    room = id;
+    dig(r);
+  }
   return found;
 }
 
@@ -34,7 +38,8 @@ export class Engine {
   readonly sound = new Sound();
   readonly ui: UI;
   readonly scene: Scene;
-  readonly total = countTickets().size;
+  private readonly tickets = countTickets();
+  readonly total = this.tickets.size;
   private turn = 0;
   private busy = false;
   private chatting = false;
@@ -59,6 +64,8 @@ export class Engine {
       item: (id) => this.pocket(id),
       command: (t) => this.typed(t),
       menu: () => void this.menu(),
+      tickets: () => void this.log(),
+      thing: (id) => this.reach(id),
       steer: (k, down) => {
         if (down && this.free) this.ui.hide();
         this.scene.key(k, down && this.free);
@@ -83,6 +90,16 @@ export class Engine {
     return !this.busy && !this.ui.waiting && !this.ui.picking;
   }
 
+  /** A new game. The ways he's died come along. */
+  async restart(): Promise<void> {
+    this.turn++;
+    this.ui.unpick();
+    this.fresh();
+    writeLocal(this.data());
+    await this.show();
+    await this.arrive();
+  }
+
   fresh(): void {
     const r = ROOMS[START]!;
     this.state.restore({ room: START, flags: [], items: [], tickets: [], counts: {}, at: { x: r.start.x, y: r.start.y, flip: !!r.start.flip } });
@@ -92,16 +109,19 @@ export class Engine {
     if (!ROOMS[save.snap.room]) return false;
     this.state.restore(save.snap);
     this.state.items = this.state.items.filter((i) => ITEMS[i]);
-    this.state.deaths = save.deaths.filter((d) => DEATHS[d]);
+    this.state.deaths = [...new Set([...this.state.deaths, ...save.deaths])].filter((d) => DEATHS[d]);
     return true;
   }
 
   /** Put the current room on screen. */
   async show(): Promise<void> {
+    this.armed = null;
     this.setFocus(null);
     this.ui.hide();
+    this.ui.hover(null);
     this.scene.paused = true;
     await this.scene.setRoom(this.room, this.view(), this.state.flags.has("worn"), this.state.at);
+    this.state.counts["been." + this.state.room] = 1;
     this.refresh();
     this.scene.paused = false;
   }
@@ -142,6 +162,7 @@ export class Engine {
     if (this.armed && !this.state.has(this.armed)) this.armed = null;
     this.ui.items(this.state.items.map((id) => ({ id, name: ITEMS[id]!.name, icon: ITEMS[id]!.icon })), this.armed);
     this.ui.score(this.state.tickets.size, this.total, up);
+    this.ui.things(Object.keys(r.things).filter((id) => this.present(id)).map((id) => ({ id, name: this.label(id) })));
   }
 
   private thing(id: string): Thing | undefined {
@@ -208,7 +229,8 @@ export class Engine {
       if (!twice) {
         this.begin();
         this.ui.hide();
-        if (!id) this.setFocus(null);
+        // Whatever's in his hand stays there. He might be walking it over.
+        if (!id && !this.armed) this.setFocus(null);
         void this.scene.walkTo(x, y);
       }
       if (!id) return;
@@ -229,11 +251,25 @@ export class Engine {
   private press(v: Verb): void {
     this.sound.wake();
     const f = this.focus;
-    if (this.ui.waiting) this.ui.advance();
-    if (!f || this.spent()) return;
+    if (this.spent() || !f) return;
     if (f.kind === "item") return void this.handle(f.id, v);
-    const s = this.scene.spot(f.id);
-    void this.command(f.id, v, s?.x ?? this.scene.where.x, s?.y ?? 200);
+    this.go(f.id, v);
+  }
+
+  /** Do something to a thing without having tapped a particular spot on it. */
+  private go(id: string, v: Verb | "with", item?: string): void {
+    const s = this.scene.spot(id);
+    this.setFocus({ kind: "thing", id });
+    void this.command(id, v, s?.x ?? this.scene.where.x, s?.y ?? 200, item);
+  }
+
+  /** Picked off the list instead of the picture. */
+  private reach(id: string): void {
+    this.sound.wake();
+    if (this.spent() || !this.present(id)) return;
+    const item = this.armed;
+    if (item) this.arm(null);
+    this.go(id, item ? "with" : "look", item ?? undefined);
   }
 
   private arm(id: string | null): void {
@@ -251,41 +287,46 @@ export class Engine {
     }
     this.arm(id);
     this.setFocus({ kind: "item", id });
-    void this.handle(id, "look");
+    void this.handle(id, "look", ITEMS[id]!.held);
   }
 
-  private typed(raw: string): void {
+  /** False if now isn't the time, so the words stay in the box. */
+  private typed(raw: string): boolean {
     this.sound.wake();
-    if (this.spent()) return;
+    if (this.ui.answer(raw)) return true;
+    if (this.spent()) return false;
+    this.obey(raw);
+    return true;
+  }
+
+  private obey(raw: string): void {
     const plain = raw.toLowerCase().trim().replace(/[.!?]+$/, "");
     if (plain.startsWith("sudo")) return void this.remark(SUDO);
     if (plain === "save" || plain === "load") return void this.code();
     if (plain === "hint") return void this.hint();
+    if (plain === "tickets") return void this.log();
     const egg = SAYINGS[plain] ?? (plain === "i" ? SAYINGS["inventory"] : undefined);
     if (egg) return void this.remark(egg);
     const nouns: Noun[] = [];
     const add = (id: string, kind: Noun["kind"], words: string[]) => words.forEach((w) => nouns.push({ id, kind, phrase: norm(w).join(" ") }));
-    for (const [id, t] of [...Object.entries(this.room.things), ["mel", MEL] as [string, Thing]]) if (this.present(id)) add(id, "thing", [t.name, ...(t.also ?? [])]);
+    // What he's carrying comes first, or "use boat" would mean the wall.
     for (const id of this.state.items) add(id, "item", [ITEMS[id]!.name, ...(ITEMS[id]!.also ?? [])]);
+    for (const [id, t] of [...Object.entries(this.room.things), ["mel", MEL] as [string, Thing]]) if (this.present(id)) add(id, "thing", [t.name, ...(t.also ?? [])]);
     const hands = [...Object.entries(this.room.things)].filter(([id]) => this.present(id)).map(([, t]) => norm(this.hand(t)).join(" "));
     const c = parse(raw, nouns, hands);
-    const go = (id: string, v: Verb | "with", item?: string) => {
-      const s = this.scene.spot(id);
-      this.setFocus({ kind: "thing", id });
-      void this.command(id, v, s?.x ?? this.scene.where.x, s?.y ?? 200, item);
-    };
     switch (c.do) {
       case "survey": return void this.remark(this.room.survey, `${this.room.id}.survey`);
       case "go": {
         const way = this.room.ways?.[c.way];
-        return way && this.present(way) ? go(way, "use") : void this.remark("You head that way until you run out of room.");
+        return way && this.present(way) ? this.go(way, "use") : void this.remark("You head that way until you run out of room.");
       }
-      case "with": return go(c.target, "with", c.item);
+      case "with": return this.go(c.target, "with", c.item);
       case "bare": return void this.remark(c.verb === "talk" ? "To whom? You're open to suggestions." : `${c.verb.charAt(0).toUpperCase() + c.verb.slice(1)} what?`);
       case "missing": return void this.remark(c.verb === "with" ? `You don't have a ${c.noun}. You check twice, to be polite.` : `You don't see a ${c.noun} here.`);
       case "unknown": return void this.remark([{ loop: LOST }], "lost");
       default:
-        if (c.kind === "thing") return go(c.target, c.do);
+        if (c.kind === "thing") return this.go(c.target, c.do);
+        if (c.do === "use") this.arm(c.target);
         this.setFocus({ kind: "item", id: c.target });
         return void this.handle(c.target, c.do);
     }
@@ -298,6 +339,7 @@ export class Engine {
     this.chatting = false;
     this.going = false;
     this.scene.talking = null;
+    this.scene.paused = false;
     return ++this.turn;
   }
 
@@ -325,14 +367,14 @@ export class Engine {
   }
 
   /** Something in your pocket. */
-  private async handle(id: string, v: Verb): Promise<void> {
+  private async handle(id: string, v: Verb, held?: Response): Promise<void> {
     const me = this.begin();
     const it = ITEMS[id]!;
     this.low = false;
     this.busy = true;
-    const key = `item.${id}.${v}`;
+    const key = `item.${id}.${held ? "held" : v}`;
     await this.perform(
-      (v === "look" ? resolve(it.look, this.state, key) : v === "lick" ? resolve(it.lick, this.state, key) : ["Tap the thing you want to use it on. It's in your hand."]) ?? this.shrug(v), me);
+      (held ? resolve(held, this.state, key) : v === "look" ? resolve(it.look, this.state, key) : v === "lick" ? resolve(it.lick, this.state, key) : ["Tap the thing you want to use it on. It's in your hand."]) ?? this.shrug(v), me);
     this.finish(me);
   }
 
@@ -349,10 +391,13 @@ export class Engine {
     this.low = y < 150;
     const here = this.scene.where.x;
     if (v === "look") {
-      this.scene.lookToward(x);
-      // Close enough to see, not so close he's in the way.
-      if (Math.abs(x - here) > 270) void this.scene.walkTo(x - Math.sign(x - here) * 150);
-      else if (id !== "rug" && id !== "road") this.scene.stop();
+      // He's already on his way across the floor. Don't talk him out of it.
+      if (id !== "rug" && id !== "road") {
+        this.scene.lookToward(x);
+        // Close enough to see, not so close he's in the way.
+        if (Math.abs(x - here) > 270) void this.scene.walkTo(x - Math.sign(x - here) * 150);
+        else this.scene.stop();
+      }
       this.scene.face(x);
     } else if (id !== "mel") {
       this.ui.hide();
@@ -381,6 +426,7 @@ export class Engine {
       if (me !== this.turn || !this.present(id)) return;
       const open = topics.map((c, i) => ({ c, key: `topic.${this.room.id}.${id}.${i}` })).filter(({ c }) => passes(c.if, this.state));
       if (!open.length) return;
+      this.save();
       this.chatting = true;
       this.scene.paused = true;
       const n = await this.ui.pick([...open.map(({ c, key }) => ({ label: c.say, old: !!this.state.counts[key] })), { label: "Never mind.", bye: true }]);
@@ -400,6 +446,7 @@ export class Engine {
     this.read = false;
     this.busy = true;
     this.scene.paused = true;
+    this.ui.hover(null);
     // Small changes land with the words they belong to.
     const settle = () => {
       let up = false, dirty = false;
@@ -467,6 +514,8 @@ export class Engine {
         await this.room.scenes?.[s.scene]?.(this.scene.stage({
           sfx: (n) => this.sound.sfx(n),
           say: (p) => {
+            // Somebody started over halfway through. The show doesn't go on.
+            if (me !== this.turn) return new Promise(() => {});
             const [who, line] = typeof p === "string" ? [null, p] : p;
             this.voice(who, line);
             return this.ui.page(line, who, true, this.low).then(() => this.ui.hide());
@@ -477,8 +526,8 @@ export class Engine {
         this.state.room = s.go;
         this.state.at = { x: s.x ?? r.start.x, y: r.start.y, flip: s.flip ?? !!r.start.flip };
         this.arm(null);
+        // Arriving saves. Quit before then and he's still on the doorstep.
         await this.show();
-        this.save();
         this.mark();
         void this.arrive();
         return false;
@@ -526,6 +575,7 @@ export class Engine {
   private async die(id: string): Promise<void> {
     const first = !this.state.deaths.includes(id);
     if (first) this.state.deaths.push(id);
+    writeLocal({ v: 2, snap: this.snap, deaths: [...this.state.deaths] });
     this.sound.sfx("die");
     this.ui.hide();
     await this.ui.death(DEATHS[id]!, this.state.deaths.length, Object.keys(DEATHS).length);
@@ -551,6 +601,7 @@ export class Engine {
     const c = await this.ui.menu([
       { id: "hint", label: "I'm stuck" },
       { id: "sound", label: this.sound.on ? "Turn the sound off" : "Turn the sound on" },
+      { id: "tickets", label: `Tickets closed (${this.state.tickets.size} of ${this.total})` },
       { id: "deaths", label: `Ways you've died (${this.state.deaths.length} of ${Object.keys(DEATHS).length})` },
       { id: "save", label: "Save code" },
       { id: "over", label: "Start over" },
@@ -559,30 +610,36 @@ export class Engine {
     if (c === "sound") this.sound.toggle();
     if (c === "hint") return this.hint();
     if (c === "save") return this.code();
+    if (c === "tickets") return this.log();
     if (c === "deaths") {
       await this.ui.note("Ways you've died", [el("ul", { class: "graves" }, ...Object.entries(DEATHS).map(([id, d]) =>
         this.state.deaths.includes(id) ? el("li", {}, el("b", {}, d.title), d.text) : el("li", { class: "no" }, el("b", {}, "Not yet"), d.hint)))], "Close");
     }
-    if (c === "over" && (await this.ui.note("Start over?", [el("p", {}, "You'll lose your tickets and your pockets. You keep the ways you've died. Those are yours.")], "Start over", "Never mind"))) {
-      this.turn++;
-      this.ui.unpick();
-      clearLocal();
-      this.fresh();
-      await this.show();
-      await this.arrive();
-    }
+    if (c === "over" && (await this.ui.over())) await this.restart();
+  }
+
+  /** What's been closed, and a nudge toward what hasn't. */
+  private async log(): Promise<void> {
+    const all = Object.entries(TICKETS), done = all.filter(([id]) => this.state.tickets.has(id));
+    const open = all.filter(([id]) => !this.state.tickets.has(id) && this.state.counts["been." + this.tickets.get(id)]);
+    const rest = all.length - done.length - open.length;
+    await this.ui.note(`Tickets closed: ${done.length} of ${this.total}`, [el("ul", { class: "graves tickets" },
+      ...done.map(([, t]) => el("li", {}, el("b", {}, t.title), t.fix)),
+      ...open.map(([, t]) => el("li", { class: "no" }, el("b", {}, "Still open"), t.hint)),
+      ...(rest ? [el("li", { class: "no" }, el("b", {}, `${rest} more`), "They're in places you haven't been yet.")] : []))], "Close");
   }
 
   private async hint(): Promise<void> {
-    if (!this.free && !this.chatting) return;
-    if (this.chatting) this.ui.unpick();
     const i = HINTS.findIndex((h) => (!h.room || h.room === this.state.room) && passes(h.if, this.state));
-    if (i >= 0) await this.remark([{ seq: HINTS[i]!.say }], `hint.${i}`);
+    if (i < 0) return;
+    const say: Entry[] = [{ seq: HINTS[i]!.say }], key = `hint.${i}`;
+    // In the middle of something? On a card, then, so it can stay in the middle.
+    if (!this.free && !this.chatting) return void (await this.ui.note("I'm stuck", [el("p", {}, String(resolve(say, this.state, key)?.[0] ?? ""))], "Got it"));
+    if (this.chatting) this.ui.unpick();
+    await this.remark(say, key);
   }
 
   private async code(): Promise<void> {
-    if (this.chatting) this.ui.unpick();
-    else if (!this.free) return;
     this.state.at = this.scene.where;
     let loaded = false;
     await this.ui.code(encodeSave(this.data()), (raw) => {
@@ -591,6 +648,7 @@ export class Engine {
     });
     if (!loaded) return;
     this.begin();
+    this.ui.unpick();
     await this.show();
     await this.resume();
   }

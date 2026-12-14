@@ -32,9 +32,13 @@ button { cursor: pointer; border: 0; background: none; -webkit-tap-highlight-col
 #box .face { flex: 0 0 auto; width: 92px; height: 92px; border: 3px solid var(--pen); object-fit: cover; align-self: flex-start; }
 #box .said { flex: 1 1 auto; align-self: center; }
 #box .who { font-family: var(--loud); font-size: 17px; color: #b3202c; line-height: 1.1; margin-bottom: 3px; }
-#box .more { flex: 0 0 auto; align-self: flex-end; width: 34px; height: 34px; margin: 0 -6px -5px 0; display: grid; place-items: center; background: var(--coral); color: #2a0710; border-radius: 50%; }
+#box .words { display: flow-root; }
+/* Always the same corner, and never below the fold. */
+#box .more { float: right; position: sticky; bottom: 4px; width: 36px; height: 36px; margin: 4px -6px -5px 10px; display: grid; place-items: center; background: var(--coral); color: #2a0710; border-radius: 50%; }
 #box .more svg { width: 16px; height: 16px; }
 @media (prefers-reduced-motion: no-preference) { #box .more { animation: nudge 1.1s ease-in-out infinite alternate; } @keyframes nudge { to { transform: translateY(3px); } } }
+/* Deaf for a moment, so the tap that turned the page can't also pick an answer. */
+.picks { animation: wake .35s step-end; } @keyframes wake { from { pointer-events: none; } }
 .picks { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 .picks button { text-align: left; min-height: 44px; padding: 8px 12px; background: #f1dfc3; color: var(--pen); border: 2px solid var(--pen); font-weight: 700; line-height: 1.25; }
 .picks button.old { font-weight: 400; background: #f8ecd8; color: #5b4a63; }
@@ -48,7 +52,7 @@ button { cursor: pointer; border: 0; background: none; -webkit-tap-highlight-col
 #focus.idle { font-family: var(--body); font-size: 16px; color: var(--soft); max-width: none; line-height: 1.3; }
 .verb { display: flex; align-items: center; gap: 7px; min-height: 48px; padding: 6px 13px 6px 9px; background: #35245f; border-radius: 10px; font-weight: 700; white-space: nowrap; }
 .verb svg { width: 28px; height: 28px; flex: 0 0 auto; }
-@media (hover: hover) { .verb:hover, .tool:hover { background: #4a3480; } }
+@media (hover: hover) { .verb:hover, .tool:hover { background: #4a3480; } #tickets:hover { background: #35245f; } }
 .verb:active { transform: translateY(1px); }
 #bag { display: flex; gap: 8px; flex: 0 0 auto; }
 .item { width: 56px; height: 56px; padding: 3px; background: #2b1d52; border: 2px solid var(--line); border-radius: 10px; }
@@ -57,7 +61,8 @@ button { cursor: pointer; border: 0; background: none; -webkit-tap-highlight-col
 .item.new { animation: land .5s; }
 @keyframes land { from { transform: scale(1.5) rotate(-12deg); } }
 #meta { flex: 0 0 auto; display: flex; align-items: center; gap: 8px; }
-#tickets { font-size: 15px; color: var(--soft); text-align: right; line-height: 1.15; }
+#tickets { min-height: 48px; padding: 4px 6px; border-radius: 10px; font-size: 15px; color: var(--soft); text-align: right; line-height: 1.15; white-space: nowrap; }
+#tickets i { font-style: normal; }
 #tickets b { display: block; font-family: var(--loud); font-weight: 400; font-size: 20px; color: var(--ink); font-variant-numeric: tabular-nums; }
 #tickets.up b { color: var(--teal); }
 .tool { width: 48px; height: 48px; display: grid; place-items: center; background: #2b1d52; border-radius: 10px; }
@@ -70,24 +75,32 @@ button { cursor: pointer; border: 0; background: none; -webkit-tap-highlight-col
 #cmd input:focus { outline: none; border-color: var(--teal); }
 @media (pointer: fine) and (min-height: 560px) { #cmd { display: flex; } }
 
+/* The same room as a list, for screen readers and the Tab key. */
+#things { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#things:focus-within { z-index: 5; left: 8px; right: 8px; top: 8px; width: auto; height: auto; clip-path: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 8px; background: var(--deck); border: 2px solid var(--line); border-radius: 10px; }
+#things button { padding: 5px 10px; background: #35245f; border-radius: 8px; font-size: 15px; }
+
 /* Phones held upright: picture, then words, then thumbs. */
 @media (max-aspect-ratio: 1/1) {
-  #stage { flex: 0 0 auto; height: min(100vw, 50dvh); }
-  #talk { flex: 1 1 auto; min-height: 0; position: relative; padding: 10px 12px; overflow-y: auto; background: var(--ground); }
-  #box, #box.low { position: static; transform: none; width: auto; max-height: none; font-size: 18px; box-shadow: 0 0 0 3px var(--paper); margin: 3px; }
-  #box .face { width: 76px; height: 76px; }
-  /* Choices get the full width, and the buttons they replace get out of the way. */
-  #box:has(.face) { display: grid; grid-template-columns: auto 1fr; gap: 0 14px; }
-  #box:has(.face) .said { display: contents; }
-  #box:has(.face) .face { grid-row: 1 / 3; }
-  #box:has(.face) .who { align-self: end; }
-  #box .picks { grid-column: 1 / -1; gap: 5px; }
+  /* As big as it can be and still leave room for a whole line and the buttons. */
+  #stage { flex: 0 0 auto; height: min(112vw, 50dvh, max(42dvh, 100dvh - 332px)); }
+  #talk { flex: 1 1 auto; min-height: 0; position: relative; padding: 8px 10px; overflow-y: auto; background: var(--ground); }
+  #box, #box.low { position: static; transform: none; width: auto; max-height: none; display: block; padding: 10px 13px 11px; font-size: 18px; line-height: 1.34; overflow: visible; box-shadow: 0 0 0 3px var(--paper); margin: 3px; }
+  #box.snug { font-size: 17px; line-height: 1.28; padding: 8px 11px 9px; } #box.tight { font-size: 16px; line-height: 1.24; padding: 6px 10px 7px; }
+  /* The words run around the face, and choices get the full width. */
+  #box .face { float: left; width: 72px; height: 72px; margin: 1px 12px 4px 0; }
+  #box.tight .face { width: 58px; height: 58px; }
+  #box .words { display: block; } #box .said::after { content: ""; display: block; clear: both; }
+  #box .picks { clear: both; padding-top: 8px; margin: 0 -4px; gap: 5px; } .picks button { padding: 6px 10px; font-size: 16px; }
+  /* The buttons they replace get out of the way. */
   #game:has(.picks) #acts { display: none; }
-  #deck { flex-wrap: wrap; padding: 8px 12px 10px; }
+  #deck { flex-wrap: wrap; gap: 8px; padding: 8px 10px 10px; }
   #acts { flex: 1 0 100%; flex-wrap: wrap; gap: 6px; }
   #focus { flex: 1 0 100%; max-width: none; margin: 0; font-size: 20px; }
   #acts .verb { flex: 1 1 0; flex-direction: column; justify-content: center; gap: 2px; padding: 6px 4px; font-size: 15px; }
-  #bag { flex: 1 1 auto; overflow-x: auto; }
+  #bag { flex: 1 1 0; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+  .item { flex: 0 0 auto; width: 52px; height: 52px; }
+  #meta { gap: 4px; } #tickets i { display: none; }
   #bag:empty::before { content: "Nothing in your pockets"; color: #8f7db8; align-self: center; font-size: 15px; }
 }
 /* Phones held sideways: everything gets out of the way. */
@@ -135,7 +148,7 @@ button { cursor: pointer; border: 0; background: none; -webkit-tap-highlight-col
 #title .go { font-size: 20px; padding: 12px 26px; border: 3px solid var(--pen); background: var(--coral); color: #24060c; box-shadow: 0 5px 0 var(--pen); }
 #title .go.second { background: var(--paper); color: var(--pen); }
 #title .go:active { transform: translateY(4px); box-shadow: 0 1px 0 var(--pen); }
-#title.leave { opacity: 0; pointer-events: none; transition: opacity .5s; }
+#title.leave { opacity: 0; transition: opacity .5s; }
 
 .end { text-align: left; }
 .end dl { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; margin: 0 0 16px; font-variant-numeric: tabular-nums; }

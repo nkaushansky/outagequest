@@ -48,14 +48,6 @@ export function readLocal(): SaveData | null {
   }
 }
 
-export function clearLocal(): void {
-  try {
-    localStorage.removeItem(KEY);
-  } catch {
-    // Nothing to clear.
-  }
-}
-
 /** Settings live apart from the save, so a new game keeps them. */
 export function pref(key: string, value?: string): string | null {
   try {

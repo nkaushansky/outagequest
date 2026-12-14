@@ -5,6 +5,9 @@ const { chromium } = createRequire(import.meta.url)("playwright-core");
 export const SIZES = {
   desktop: { viewport: { width: 1280, height: 800 } },
   phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
+  /** The same phone with the browser's bars showing, and a smaller one. */
+  short: { viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true },
+  small: { viewport: { width: 375, height: 553 }, hasTouch: true, isMobile: true },
   sideways: { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true },
 };
 
@@ -59,6 +62,8 @@ export async function open(browser, url, size = "desktop", extra = {}) {
         }
         return page.evaluate((i) => oq.scene.pointOn(i), id);
       };
+      // Or at words they haven't read yet.
+      await page.waitForFunction(() => !oq.ui.justSpoke);
       let p = await find();
       if (!p) throw new Error("can't find " + id + " to tap");
       const box = await page.locator("#stage canvas").boundingBox();
@@ -107,7 +112,7 @@ export async function open(browser, url, size = "desktop", extra = {}) {
     },
     async start() {
       await page.click("#t-new");
-      await page.waitForFunction(() => oq.ui.words);
+      await page.waitForFunction(() => oq.ui.words && !document.querySelector("#title"));
       return g.settle();
     },
     shot: (path) => page.screenshot({ path }),

@@ -61,6 +61,10 @@ export class Scene {
   private shown: { bg?: HTMLCanvasElement; light?: HTMLCanvasElement; fore?: HTMLCanvasElement; mel: Record<string, HTMLCanvasElement> } = { mel: {} };
   private hit: Hit | null = null;
   private actorHits = new Map<string, ImageData>();
+  private melHit: ImageData | null = null;
+  /** Goes up every time the set is struck, so an old cutscene knows it's over. */
+  private reel = 0;
+  private lastTap = { px: 0, py: 0, at: 0, x: 0, y: 0, id: null as string | null };
   private over: { fn: (c: CanvasRenderingContext2D, ms: number) => void; t0: number } | null = null;
   private behind: { fn: (c: CanvasRenderingContext2D, ms: number) => void; t0: number } | null = null;
   private under: { fn: (c: CanvasRenderingContext2D, ms: number) => void; t0: number } | null = null;
@@ -85,6 +89,8 @@ export class Scene {
     this.canvas.addEventListener("pointerup", (e) => this.up(e));
     this.canvas.addEventListener("pointercancel", () => (this.press = null));
     this.canvas.addEventListener("pointerleave", () => this.cb.hover(null));
+    // Keys let go of in another window never say so.
+    addEventListener("blur", () => this.keys.clear());
     new ResizeObserver(() => this.fit()).observe(host);
     this.fit();
     requestAnimationFrame((t) => this.frame(t));
@@ -167,6 +173,7 @@ export class Scene {
   }
 
   async setRoom(room: Room, view: View, worn: boolean, at: { x: number; y: number; flip: boolean }): Promise<void> {
+    this.reel++;
     this.fadeTo = 1;
     if (this.room && !this.still) await this.sleep(260);
     this.arrive?.(false);
@@ -219,6 +226,10 @@ export class Scene {
       out += new XMLSerializer().serializeToString(n);
     }
     const c = await raster(out, this.whole(), 1, 'shape-rendering="crispEdges"');
+    if (!this.melHit) {
+      const { x, y, w, h, k } = MEL_BOX;
+      this.melHit = (await raster(`<g transform="scale(${k})">${mel({})}</g>`, [x, y, w, h], 1)).getContext("2d")!.getImageData(0, 0, w, h);
+    }
     if (room !== this.room) return;
     this.hit = { ids, w: room.width, data: c.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, c.width, c.height).data };
     for (const a of room.actors ?? []) {
@@ -251,10 +262,17 @@ export class Scene {
     return null;
   }
 
+  /** Him, not the air around him. He's usually standing in front of something. */
+  private onMel(x: number, y: number): boolean {
+    const m = this.mel, h = this.melHit;
+    if (m.hidden || !h) return false;
+    const u = Math.round((m.flip ? m.x - x : x - m.x) - MEL_BOX.x), v = Math.round(y - m.y - MEL_BOX.y);
+    return u >= 0 && v >= 0 && u < h.width && v < h.height && h.data[(v * h.width + u) * 4 + 3]! > 120;
+  }
+
   /** Generous: near enough counts. The floor only wins if nothing else is close. */
   pick(x: number, y: number): string | null {
-    const m = this.mel;
-    if (!m.hidden && Math.abs(x - m.x) < 22 && y > m.y - 172 && y < m.y) return "mel";
+    if (this.onMel(x, y)) return "mel";
     const actor = this.actorAt(x, y);
     if (actor) return actor;
     const dull = new Set(["rug", "road", "sky"]);
@@ -334,6 +352,8 @@ export class Scene {
   }
 
   private move(e: PointerEvent): void {
+    // Let go of it somewhere else, did he?
+    if (this.press && e.pointerType === "mouse" && !(e.buttons & 1)) this.press = null;
     const p = this.press;
     if (p && p.id === e.pointerId) {
       const dx = e.clientX - p.x;
@@ -359,8 +379,11 @@ export class Scene {
     const p = this.press;
     this.press = null;
     if (!p || p.moved) return;
-    const w = this.world(e);
-    this.cb.tap(w.x, w.y, this.pick(w.x, w.y));
+    const w = this.world(e), t = this.lastTap, now = performance.now();
+    // Two quick taps mean the same thing twice, even if the view moved in between.
+    const again = now - t.at < 380 && Math.hypot(e.clientX - t.px, e.clientY - t.py) < 24;
+    this.lastTap = { px: e.clientX, py: e.clientY, at: now, ...(again ? { x: t.x, y: t.y, id: t.id } : { ...w, id: this.pick(w.x, w.y) }) };
+    this.cb.tap(this.lastTap.x, this.lastTap.y, this.lastTap.id);
   }
 
   // ---- Mel ---------------------------------------------------------------
@@ -404,7 +427,11 @@ export class Scene {
 
   /** Bring a thing into view if it's off to the side. */
   lookToward(x: number): void {
-    if (x < this.cam + 60 || x > this.cam + this.vw - 60) this.panTo = this.clampCam(x - this.vw / 2);
+    const l = this.cam, r = this.cam + this.vw;
+    if (x < l || x > r) this.panTo = this.clampCam(x - this.vw / 2);
+    // Nearly off the edge: just enough, so the next tap lands where it's aimed.
+    else if (x < l + 46) this.panTo = this.clampCam(x - 90);
+    else if (x > r - 46) this.panTo = this.clampCam(x + 90 - this.vw);
   }
 
   key(k: string, down: boolean): void {
@@ -417,6 +444,9 @@ export class Scene {
   sleep = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 
   stage(extra: Pick<Stage, "sfx" | "say">): Stage {
+    // If the room changes halfway through, the rest of the scene never comes.
+    const reel = this.reel;
+    const then = <T>(p: Promise<T>) => p.then((v) => (reel === this.reel ? v : new Promise<T>(() => {})));
     return {
       ...extra,
       over: (fn) => (this.over = fn && { fn, t0: performance.now() }),
@@ -428,9 +458,9 @@ export class Scene {
       melAt: () => ({ x: this.mel.x, y: this.mel.y }),
       mel: (pose) => mel({ pose, worn: this.mel.worn }),
       moveMel: (x, y) => Object.assign(this.mel, { x, y, tx: x, ty: y }),
-      wait: this.sleep,
-      art: (svg, box) => raster(svg, box, this.scale),
-      pan: (x, ms) => new Promise((ok) => (this.panning = { from: this.cam, to: this.clampCam(x - this.vw / 2), t0: performance.now(), ms, ok })),
+      wait: (ms) => then(this.sleep(ms)),
+      art: (svg, box) => then(raster(svg, box, this.scale)),
+      pan: (x, ms) => then(new Promise<void>((ok) => (this.panning = { from: this.cam, to: this.clampCam(x - this.vw / 2), t0: performance.now(), ms, ok }))),
     };
   }
 
@@ -477,14 +507,14 @@ export class Scene {
     }
     if (this.panning) {
       const p = this.panning, k = Math.min(1, (now - p.t0) / p.ms), e = k * k * (3 - 2 * k);
-      this.cam = p.from + (p.to - p.from) * e;
+      this.cam = this.clampCam(p.from + (p.to - p.from) * e);
       if (k >= 1) {
         this.panning = null;
         this.panTo = this.cam;
         p.ok();
       }
     } else if (!this.press?.moved) {
-      const want = this.panTo ?? this.clampCam(m.x - this.vw / 2);
+      const want = this.clampCam(this.panTo ?? m.x - this.vw / 2);
       this.cam += (want - this.cam) * (this.still ? 1 : 1 - Math.exp(-dt / 180));
     }
     this.fade += (this.fadeTo - this.fade) * (this.still ? 1 : 1 - Math.exp(-dt / 70));

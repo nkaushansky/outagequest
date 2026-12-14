@@ -16,6 +16,10 @@ small as possible.
 4. **The changes.** A flag, a `view` switch, and the drawing checks the switch.
 5. Add the room to `ROOMS` in `src/story.ts`, add hints, extend
    `tools/smoke/smoke.mjs`, run it, look at all three screen sizes.
+6. **The second pass.** Walk around with every flag set and reread every look
+   line. Most of the bugs in the first two rooms were lines that hadn't heard
+   what the player did: a full tank that still needed gas, a door that still
+   said no. Then try every item on every person.
 
 ## Scripts
 
@@ -45,7 +49,7 @@ use: [{ do: [{ set: "taken" }, { give: "boat" }, { sfx: "paper" }, "You take the
 | `["merle", "Morning."]` | somebody in `PEOPLE` |
 | `{ set }` `{ clear }` `{ give }` `{ lose }` | change something |
 | `{ hold: "item" }` | put it in his hand, so the next tap uses it |
-| `{ ticket: "id" }` | points. Each id counts once, and the total counts itself |
+| `{ ticket: "id" }` | points. Each id counts once, and needs an entry in `TICKETS`: a subject, how it was closed, and a clue |
 | `{ ask: [{ say, if, do }] }` | the player has to pick |
 | `{ check: [...] }` | decide now, with what's just changed |
 | `{ doc }` | hold up a piece of paper |

@@ -34,7 +34,7 @@ const judge: Entry[] = [
   { if: ["ad_boat", "ad_tag"], do: [["pump", "A BOAT FOR TWELVE DOLLARS. I'M INTERESTED, BUT I DON'T FEEL RUSHED."]] },
   { if: ["ad_boat", "ad_last"], do: [["pump", "LAST DAY FOR BOATS? THAT'S JUST SAD NEWS."], ["pump", "HOW MUCH WERE THEY?"]] },
   { if: ["ad_tag", "ad_last"], do: [["pump", "LAST DAY TO SPEND TWELVE DOLLARS. I'M IN A HURRY AND I DON'T KNOW WHY."], ["pump", "WHAT AM I BUYING?"]] },
-  { if: "ad_boat", do: [["pump", "THAT'S A PICTURE OF A BOAT. ART IS NOT PERMITTED AT THIS PUMP."]] },
+  { if: "ad_boat", do: [["pump", "THAT'S A BOAT WITH NO PRICE ON IT. THAT'S ART. ART IS NOT PERMITTED AT THIS PUMP."]] },
   { if: "ad_tag", do: [["pump", "TWELVE DOLLARS. FOR WHAT?"]] },
   { if: "ad_last", do: [["pump", "LAST DAY OF WHAT? NOW I'M JUST WORRIED."]] },
   { seq: [
@@ -73,9 +73,15 @@ const leave: Step[] = [
   ["merle", "Who's that fella?"],
   "You tell him that's who's in charge.",
   ["merle", "Of what?"],
-  "It's eleven miles to headquarters. You think about it the whole way.",
   { scene: "leave" },
+  "It's eleven miles to headquarters. You think about it the whole way.",
   { end: true },
+];
+
+/** He's a smart man. It's been a long morning. */
+const walt: Entry[] = [
+  { if: "postcard_seen", say: "'What if Walt goes on vacation?' You hold it next to ON VACATION. You don't know what you expected the second time." },
+  "You hold up your ticket about Walt. The sign says Walt's ON VACATION. It's a common name. You're sure it's a common name.",
 ];
 
 const street: Room = {
@@ -94,7 +100,7 @@ const street: Room = {
   enter: [
     { if: "!street_seen", do: [
       { set: "street_seen" },
-      "Main Street. You can see it from your window, but out here it goes all the way around you.",
+      "Main Street. It looks just like it does from your window, except now you're in the way.",
       "Headquarters is eleven miles east. You don't have a car. You have a subscription to one.",
     ] },
   ],
@@ -122,17 +128,24 @@ const street: Room = {
   things: {
     sky: {
       name: "sky", also: ["sunrise", "sun", "hills", "morning"],
-      look: "It's a beautiful morning. Nobody's told it.",
+      look: "It's a beautiful morning. It hasn't heard.",
+      use: "You reach up. It's a good stretch. You should do that more.",
+      talk: "You ask the sky for a sign. There's one right there. It says UPTIME.",
       lick: "You stick out your tongue. It's a little early for snow.",
     },
     cloud: {
       name: "cloud", also: ["actual cloud"],
       look: "A cloud. It's up, it's stable, and it's never asked anybody for a password.",
+      use: "You can't reach it. You don't have access. You never have.",
       talk: "You ask the cloud how it does it. It drifts. That's probably the answer.",
+      lick: "You stick your tongue out at it. You've worked for a cloud for years, and it's the first feedback you've given.",
     },
     tower: {
       name: "water tower", also: ["tower", "uptime"],
       look: "The water tower says UPTIME. That's the name of the town. It was never a promise.",
+      use: "It's half a mile off. You turn an imaginary valve and feel a little better.",
+      talk: "You yell 'UPTIME!' at it. Somebody's dog agrees.",
+      lick: "You'd need a ladder, and a better reason.",
     },
     home: {
       name: "your house", also: ["house", "home", "front door", "my house", "inside", "office"], stand: 84, hand: "Enter",
@@ -148,13 +161,17 @@ const street: Room = {
       name: "mailbox", also: ["mail", "letter"], stand: 168, hand: "Open",
       look: "Your mailbox. The flag's up, which means you're sending something. You haven't sent anything since 2011.",
       use: "There's one letter in it. It's asking you to go paperless.",
+      talk: "You whisper into the slot. It's the most secure message you've ever sent.",
+      lick: "Cold tin. A curtain closes across the street.",
+      with: { ticket: "You could mail it to headquarters. It'd get there Thursday, and they'd close it Friday." },
     },
     pigeon: {
       name: "pigeon", also: ["bird"], stand: 168,
       look: "A pigeon. As of this morning, it's the fastest messaging service in the county.",
       use: "You reach for it. It moves over exactly one inch. It knows what it's worth today.",
       talk: "You ask if it has any openings. It looks at the mailbox, then at you. It's booked.",
-      lick: "The pigeon lets you know that isn't going to happen.",
+      lick: "You lean in. The pigeon looks at you until you lean back out.",
+      with: { ticket: "You hold out the ticket. The pigeon reads the priority, and decides to walk." },
     },
     table: {
       name: "yard sale", also: ["table", "lamp", "old tv", "old television"], stand: 216, hand: "Try the lamp",
@@ -163,24 +180,33 @@ const street: Room = {
         { if: "lamp_on", do: [{ clear: "lamp_on" }, { sfx: "off" }, "You turn the lamp off. It doesn't ask you why you're leaving."] },
         { do: [{ set: "lamp_on" }, { sfx: "pop" }, "You try the lamp. It comes on. It doesn't ask you to sign in."] },
       ],
+      talk: "You ask how much for everything. The table doesn't haggle.",
+      lick: "Varnish. It's had more care than anything in your house.",
+      with: { tag: "You put the tag on the lamp. Twelve dollars. The lamp's worth more than that. It works." },
     },
     jar: {
       name: "honor jar", also: ["jar", "honor system", "money jar"], stand: 216, hand: "Pay",
-      look: [{ if: "jar_paid", say: "The jar has your quarter in it. That's the whole economy, as of this morning." }, "A jar marked HONOR SYSTEM. It's empty. You've worked for systems like that."],
+      look: [{ if: "jar_paid", say: "The jar has your quarter in it. That's the whole economy, as of this morning." }, "A jar marked HONOR SYSTEM. It's empty. The honor system's down, too."],
       use: [
         { if: "!jar_paid", do: [{ set: "jar_paid" }, { sfx: "pop" }, "You put in a quarter. It's now the most successful business on the street."] },
         "You'd put in more, but then you'd be an investor.",
       ],
+      talk: "You tell the jar you're good for it. It believes you. That's the whole system.",
+      lick: "Pickles. A long time ago, but pickles.",
     },
     flamingo: {
       name: "flamingo", also: ["plastic flamingo", "bird statue"], stand: 336,
       look: [
         { if: "tag_taken", say: "A plastic flamingo with no price on it. It's holding its head a little higher." },
-        "A plastic flamingo, marked down to twelve dollars. It's still standing on one more leg than you feel like you are.",
+        "A plastic flamingo, marked down to twelve dollars. It's been up all night too, and you'd never know it.",
       ],
       use: "You don't need a flamingo. You stand there for a second to make sure.",
-      talk: "You tell the flamingo about your morning. It's a very good listener, and it's for sale.",
+      talk: [
+        { if: "tag_taken", say: "You tell the flamingo about your morning. It's a very good listener. You couldn't put a price on it." },
+        "You tell the flamingo about your morning. It's a very good listener, and it's for sale.",
+      ],
       lick: "Plastic, sunscreen, and somebody else's vacation.",
+      with: { tag: "You go to put the tag back. The flamingo looks straight ahead. You can't do that to it. Not now." },
     },
     tag: {
       name: "price tag", also: ["tag", "price", "twelve dollars", "12"], if: "!tag_taken", stand: 372, hand: "Take",
@@ -189,19 +215,27 @@ const street: Room = {
         { set: "tag_taken" }, { give: "tag" }, { sfx: "paper" }, { ticket: "tag" },
         "You take the price tag and leave the flamingo. The flamingo's now priceless.",
       ] }],
+      talk: "You ask the tag if it would go any lower. It's on a flamingo. It's already pretty low.",
+      lick: "String, and a little flamingo.",
     },
     walts: {
       name: "Walt's Fix-It", also: ["walts", "repair shop", "shop", "walts door"], stand: 452, hand: "Open",
       look: "Walt's Fix-It. Walt fixed every computer in town, until some company hired him to look after just one.",
       use: "It's locked, with a lock, and the lock works. You stand there and admire it.",
-      talk: "You knock and say hello. There's nobody in there. It's still the best tech support you've had all day, and you're tech support.",
+      talk: "You knock and say hello. No answer. It's still quicker than calling.",
+      lick: "Brass doorknob. It tastes like somebody who fixes things.",
+      with: { ticket: walt },
     },
     sign: {
       name: "vacation sign", also: ["walts sign"], stand: 514,
-      look: "ON VACATION. BACK SOON. It's dated nine days ago. Until this morning, nobody'd noticed.",
+      look: "ON VACATION. BACK SOON. It's dated nine days ago. Nobody noticed until this morning.",
+      use: "You straighten it. BACK SOON. You'd like that to be true.",
+      talk: "You ask the sign how soon is soon. It's been nine days of this.",
+      lick: "Tape.",
+      with: { ticket: walt },
     },
     postcard: {
-      name: "postcard", also: ["card"], stand: 514, hand: "Read",
+      name: "postcard", also: ["card"], stand: 514, hand: "Take",
       look: [{ do: [
         "There's a postcard taped up in Walt's door. It's from Walt.",
         { doc: {
@@ -215,7 +249,7 @@ const street: Room = {
           foot: "Walt",
         } },
         { set: "postcard_seen" }, { ticket: "postcard" },
-        "You know that name. You have it in writing.",
+        "You check the ticket in your pocket. Same Walt. You'd been hoping to be wrong.",
         { check: [{ if: "has:tag", do: ["You also have twelve dollars in writing. It came off a flamingo. You don't think that's what he means."] }] },
       ] }],
       with: {
@@ -223,37 +257,50 @@ const street: Room = {
         ticket: "You hold up the ticket next to the postcard. 'What if Walt goes on vacation?' And here's Walt, on vacation. It's less fun than you'd hoped.",
       },
       use: "You leave it where it is. It's the closest thing this town has to documentation.",
+      talk: "You say, 'Come home, Walt.' It's a postcard. It only goes the one way.",
       lick: "It tastes like the ocean. It's mostly the stamp.",
     },
     radios: {
       name: "shop window", also: ["radios", "televisions", "old radios", "walts window"], stand: 548,
-      look: "A whole window of radios and televisions that Walt brought back to life. They all still work. He must've forgotten to add a subscription.",
+      look: "A whole window of radios and televisions that Walt brought back to life. They all still work. They broke once, and they didn't care for it.",
+      use: "You tap the glass. One of the radios turns itself up. You decide those aren't related.",
+      talk: "You say hello to the window. Eleven radios give you the farm report.",
       lick: "Glass cleaner. Walt runs a tight ship, when he's here.",
     },
     meter: {
       name: "parking meter", also: ["meter"], stand: 600, hand: "Pay",
       look: "The parking meter only takes an app. The app's down, so parking's free. None of the cars will start, so that works out.",
       use: [{ do: [{ sfx: "pop" }, { ticket: "quarter" }, "You offer it a quarter. It's never seen one. It takes a picture."] }],
+      talk: "You ask how long you've got. It asks what you're driving.",
       lick: "Nickel. It doesn't take those either.",
     },
     kingdom: {
       name: "Mattress Kingdom", also: ["mattress store", "store", "kingdom", "wall"], stand: 740,
       look: [{ do: [{ set: "forty_seen" }, "Mattress Kingdom, at number 40. It's been closing forever since 1994."] }],
+      use: "You knock on the wall of Mattress Kingdom. It's soft.",
+      talk: "You ask if they're open. They've been closing for thirty years, so yes.",
+      lick: "Stucco. Some kingdoms fall. This one flakes.",
     },
     number: {
       name: "number 40", also: ["40", "address", "house number", "number", "forty"], stand: 806,
       look: [{ do: [{ set: "forty_seen" }, "40 Main Street. It's the only place on the block that put its number up."] }],
       use: [{ do: [{ set: "forty_seen" }, "You give the 40 a little polish with your sleeve. Somebody should."] }],
+      talk: "You say 'forty' out loud. This morning, that's the best map in town.",
+      lick: [{ do: [{ set: "forty_seen" }, "You lick the four, and then the zero, so it's fair."] }],
     },
     window: {
       name: "display window", also: ["mattress window"], stand: 700,
       look: "Mattress Kingdom's window. There's a bed, and a television for watching in bed, and nobody in the bed. What a waste of a Tuesday.",
+      use: "You put your forehead on the glass. It's as close to lying down as you're getting today.",
+      talk: "You say good night to the bed. It's morning, but somebody should have one.",
       lick: "You lick the window. From in there, this must look terrible.",
     },
     bed: {
       name: "bed", also: ["mattress", "pillow"], stand: 690,
       look: "A bed in a window. You've been up since yesterday. It's not the worst idea anybody's had today.",
       use: "You lean on the glass and look at the pillow for longer than you meant to.",
+      talk: "You tell the bed you'll call. The phones are down. It's a good excuse, and it knows it.",
+      lick: "There's a window in the way. You lick that, and think about the pillow.",
     },
     banner: {
       name: "LAST DAY sign", also: ["banner", "sign", "last day", "last day banner", "last day sign"], stand: 716, hand: "Take",
@@ -261,9 +308,12 @@ const street: Room = {
         { if: "banner_taken", say: "There's a clean stripe where the sign was. It could be any day now." },
         { seq: [
           "LAST DAY! It's been up there since 1994. They've had about eleven thousand last days.",
-          "It's a foot higher than you can reach. So are most of your goals.",
+          "It's a foot higher than you can reach. You'd need to borrow a foot.",
         ] },
       ],
+      talk: [{ if: "banner_taken", say: "You say a few words for the sign. It was with us for so many days." }, "You ask the sign if it's really the last day. It's all it ever says."],
+      lick: [{ if: "banner_taken", say: "Wall. It's the cleanest thing you've licked today." }, "It's a foot too high. You lick the air under it. The sign can't prove anything."],
+      with: { banner: "You hold the sign up to its old spot. You'd need the robot again, and the robot's off the clock." },
       use: [
         { if: "banner_taken", say: "You already took the last day. There aren't any more." },
         { if: "robot_done", do: getSign },
@@ -273,8 +323,7 @@ const street: Room = {
     tv: {
       name: "television", also: ["tv", "brayden", "news", "screen", "man on tv"], stand: 812, hand: "Knock on",
       look: [
-        { if: "pumped", do: [["brayden", "I can confirm that one gas pump is back. I don't want to say it was me. I want you to say it was me."]] },
-        { if: "died:tv", loop: ["You look at it for exactly one second. It's still Brayden.", "You've learned to take Brayden in small amounts."] },
+        { if: ["pumped", "!tv_gas"], do: [{ set: "tv_gas" }, ["brayden", "I can confirm that one gas pump is back. I don't want to say it was me. I want you to say it was me."]] },
         { seq: [
           [
             "The television has rabbit ears, so it still works. There's a man on it.",
@@ -285,18 +334,29 @@ const street: Room = {
           [["reporter", "Do you know what caused it?"], ["brayden", "I'm not going to guess. I'm going to do something a lot braver, and not know."]],
           [["brayden", "We've put together a team. That team has put together a smaller team."], ["brayden", "I'm told the smaller team is one guy, and he's at the beach."]],
           [["brayden", "When this is over, there'll be lessons. We won't be learning them today."], "You could stop watching this whenever you want."],
-          [["brayden", "I'll take one more question."], { die: "tv" }],
+          // He only dies of it once. After that he knows when to look away.
+          [{ check: [
+            { if: "died:tv", loop: ["You look at it for exactly one second. It's still Brayden.", "You've learned to take Brayden in small amounts."] },
+            { do: [["brayden", "I'll take one more question."], { die: "tv" }] },
+          ] }],
         ] },
       ],
       use: "You knock on the glass. Brayden waves, but not at you.",
-      talk: "You tell Brayden what you think of him. It's a one-way relationship, but it always was.",
+      talk: "You tell Brayden what you think of him. He takes it well. He's on television.",
       lick: "You lick the glass right in front of Brayden. It's the most direct feedback he's had all year.",
+      with: {
+        ticket: [{ do: ["You hold the ticket up to the glass.", ["brayden", "We had no warning of any kind."], "You hold it a little closer."] }],
+        tag: [{ do: [["brayden", "You can't put a price on trust."], "You hold up the tag anyway. Twelve dollars."] }],
+        boat: [{ do: [["brayden", "I came here straight from my boat. That's how seriously I'm taking this."], "You put yours back in your pocket."] }],
+        banner: "You hold LAST DAY! up to the glass, right under his chin. It's the most accurate the news has been all morning.",
+      },
     },
     shopdoor: {
       name: "automatic door", also: ["store door", "sliding door", "doors"], stand: 840, hand: "Open",
-      look: "An automatic door. It can't check whether it's allowed to open, so it's put up a sign asking everybody to wait.",
+      look: "An automatic door. The sign says AUTOMATIC, PLEASE WAIT. It has to ask somebody first.",
       use: "You stand in front of it. You wave. You step back and step forward again, like somebody who's never met a door.",
-      talk: "You say 'open.' You say 'please open.' You're glad that nobody you know is up this early.",
+      talk: "You say 'open.' You say 'please open.' You'd hoped it wouldn't come to 'please.'",
+      lick: "You lick the door. It opens a quarter of an inch, thinks better of it, and closes.",
     },
     robot: {
       name: "delivery robot", also: ["robot", "cooler"], stand: 626, hand: "Climb on", person: true,
@@ -314,7 +374,7 @@ const street: Room = {
         { do: [{ scene: "ride" }, { die: "robot" }] },
       ],
       talk: [
-        { if: "robot_done", do: [["robot", "DELIVERY COMPLETE. I HAVE NOTHING ELSE TO DO TODAY."], "You've never been so jealous of a cooler."] },
+        { if: "robot_done", do: [["robot", "DELIVERY COMPLETE. I HAVE NOTHING ELSE TO DO TODAY."], "You try not to be jealous of a cooler."] },
         { seq: [
           [["robot", "HELLO. I AM DELIVERING A BURRITO TO 40 MAIN STREET."], ["robot", "I HAVE LOST MY MAP. WHERE AM I?"]],
           [["robot", "WHERE AM I?"]],
@@ -338,7 +398,7 @@ const street: Room = {
         { say: "Does anybody really know where they are?", if: "!robot_done", do: [["robot", "YES. UNTIL 6:47."]] },
       ],
       with: { "*": [{ do: [["robot", "I ONLY CARRY BURRITOS."]] }] },
-      lick: [{ do: [["robot", "PLEASE RATE YOUR EXPERIENCE."], "Four stars. It was a little salty."] }],
+      lick: [{ do: [["robot", "PLEASE RATE YOUR EXPERIENCE."], "Four stars. You didn't even try the burrito."] }],
     },
     burrito: {
       name: "burrito", also: ["lunch"], if: "robot_done", stand: 626, hand: "Take",
@@ -355,11 +415,13 @@ const street: Room = {
         "You press it again. 'Wait,' it says.",
         "'Your crossing is important to us,' it says. 'Wait.'",
       ] }] }] }],
+      talk: "You ask the signal who it's waiting for. 'Wait,' it says.",
+      lick: "You lick the button. It counts as a press. 'Wait,' it says, more quietly.",
     },
     craig: {
       name: "Craig", also: ["jogger", "runner", "man"], if: "!craig_gone", stand: 1056, person: true, hand: "Nudge",
       look: "Craig, from number nine. He's jogging in place until the sign changes. There hasn't been a car in forty minutes.",
-      use: "You give him a little nudge toward the road. He jogs back to where he was. He's very good at this.",
+      use: "You nudge him toward the road. He jogs backward until he's legal.",
       talk: [{ seq: [[["craig", "Morning! Can't cross. It says don't walk."]], [["craig", "Still says don't walk."]]] }],
       topics: [
         { say: "There aren't any cars.", do: [["craig", "That's when they get you."]] },
@@ -378,17 +440,23 @@ const street: Room = {
     road: {
       name: "road", also: ["main street", "street", "crossing"], hand: "Step into",
       look: "Main Street. It gets about one car an hour.",
+      talk: "You ask the road where it goes. Both ways, same as everybody.",
       use: [{ do: [{ scene: "van" }, { die: "road" }] }],
       lick: [{ do: ["You get down on your hands and knees in the middle of the road.", { scene: "van" }, { die: "road" }] }],
     },
     canopy: {
       name: "gas station", also: ["station", "roof", "gas sign"], stand: 1130,
       look: "GAS, NOW WITH ADS. They were so proud of it, they put it on the roof.",
+      use: "You can't reach it, which is why it still has all its letters.",
+      talk: "You ask the roof if there's any gas without ads. That'd be a different roof.",
+      lick: "It's fourteen feet up. You lick one of the posts instead. Premium.",
     },
     kiosk: {
       name: "station store", also: ["kiosk", "station shop", "cashier"], stand: 1150, hand: "Knock on",
       look: "The station used to have a store, and a person in it. The sign says INSIDE IS NOW AN APP.",
-      use: "You knock. The sign's pretty clear, but you'd like to hear it from the door.",
+      use: "You knock and ask if the app's in. It's out.",
+      talk: "You ask the glass for a coffee. There used to be a guy for that.",
+      lick: "Hot dogs. It's been years, and it's still hot dogs.",
     },
     pump: {
       name: "gas pump", also: ["pump", "gas", "pump 2", "nozzle", "camera", "pump screen"], stand: 1034, person: true,
@@ -396,7 +464,7 @@ const street: Room = {
         { if: "pumped", say: "The pump says THANK YOU. Under that, in smaller letters, it says ANOTHER?" },
         "Pump number two. It's got a screen, a camera and opinions, and somewhere under all that, gas.",
       ],
-      use: [{ if: "pumped", say: "It's done. If you press anything, it might ask how it did." }, { do: [{ check: judge }] }],
+      use: [{ if: "pumped", say: "It's done. You back away before it can recommend something." }, { do: [{ check: judge }] }],
       talk: [{ if: "pumped", do: [["pump", "TELL ME MORE ABOUT THE BOAT."]] }, { seq: [[["pump", "WELCOME! HOW CAN I HELP YOU WATCH AN AD TODAY?"]], [["pump", "YES?"]]] }],
       topics: [
         { say: "We'd just like the gas.", if: "!pumped", do: [["pump", "OF COURSE. RIGHT AFTER THIS SHORT MESSAGE."], ["pump", "THE MESSAGE IS STILL LOADING."]] },
@@ -415,7 +483,7 @@ const street: Room = {
       name: "ad frame", also: ["frame", "ad", "your ad here", "poster frame"], stand: 1034,
       look: [
         { if: "pumped", say: "A BOAT. $12. LAST DAY! You'd click on that." },
-        { if: { any: ["ad_boat", "ad_tag", "ad_last"] }, say: "Your ad, so far. It's already more honest than most of them." },
+        { if: { any: ["ad_boat", "ad_tag", "ad_last"] }, do: ["Your ad, so far. It's already more honest than most of them.", { check: judge }] },
         "A frame on top of the pump, from back when ads had to hold still. The card says YOUR AD HERE. The pump's camera is pointed right at it.",
       ],
       use: [
@@ -423,15 +491,18 @@ const street: Room = {
         { if: { any: ["ad_boat", "ad_tag", "ad_last"] }, do: [{ check: judge }] },
         "You straighten the empty frame. The little camera looks up at you, full of hope.",
       ],
+      talk: [{ do: ["You practice your pitch on the frame.", ["pump", "I CAN HEAR YOU."]] }],
+      lick: "You lick the glass. The pump's camera zooms in.",
       with: { ...inFrame, "*": [{ do: [["pump", "THAT'S NOT AN AD."]] }] },
     },
     truck: {
       name: "truck", also: ["merles truck", "pickup", "pickup truck"], stand: 1180, hand: "Get in",
       look: [
-        { if: "pumped", say: "A 1987 pickup with a full tank. As of this morning, it's the most advanced vehicle in town." },
+        { if: "pumped", say: "A 1987 pickup with a full tank. They finished making it, and then they stopped." },
         "Merle's truck is from 1987. Nothing in it can be updated, so nothing in it has stopped working. It's just out of gas.",
       ],
       use: [{ if: "pumped", do: leave }, { do: [["merle", "Can't go anyplace yet. No gas."]] }],
+      talk: [{ do: [["merle", "You talking to the truck?"], "You say no.", ["merle", "I do."]] }],
       lick: "Rust, cedar, and a little bit of dog.",
       with: { "*": [{ do: [["merle", "Just toss it in the back." ], "You think about that, and hang on to it."] }] },
     },
@@ -445,7 +516,10 @@ const street: Room = {
     },
     merle: {
       name: "Merle", also: ["driver", "farmer", "old man"], stand: 1250, person: true, hand: "Ride with",
-      look: "Merle. He builds fences. He's having a completely normal Tuesday, except that he can't buy gas.",
+      look: [
+        { if: "pumped", say: "Merle. He's got a full tank and no place to be. He doesn't mind being there with you." },
+        "Merle. He builds fences. He's having a completely normal Tuesday, except that he can't buy gas.",
+      ],
       use: [{ if: "pumped", do: leave }, { do: [["merle", "Can't go anyplace yet. No gas."]] }],
       talk: [
         { if: "pumped", do: [["merle", "Whenever you're ready, IT."]] },

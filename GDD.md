@@ -10,7 +10,7 @@ doesn't run the cloud. He resets the passwords of the people who do.
 Six years ago he opened ticket 000417: *What if Walt goes on vacation?* There's
 an old computer in the basement at headquarters. Every other computer asks it
 for directions, and Walt is the only person who knows how it works. The ticket
-was closed. WORKING AS INTENDED.
+was closed in four minutes. WORKING AS INTENDED.
 
 Walt is on vacation.
 
@@ -18,7 +18,9 @@ On Tuesday at 6:47 a.m. everything stops, and Mel has to go there in person. He
 can't call, because the phones are also the internet.
 
 **Who Walt is.** He had a repair shop in Mel's own town, Uptime (pop. 2,114).
-Mel has walked past it for nine years. He's never put the two Walts together.
+Mel has walked past it for nine years. He's never put the two Walts together,
+and if he holds his ticket up to the shop he still won't ("It's a common name").
+The postcard settles it.
 
 **What broke.** Not an attack. Not the AI. The address the basement computer
 answers to costs twelve dollars a year, it was on Walt's card, and the card
@@ -80,6 +82,9 @@ can't be lied to, because Walt built it.
 - **The $12.** The flamingo, the postcard, the fix. Plant it once an act. Mel can
   hold the price tag up to the postcard, and it feels like it ought to do something.
 - **6:47.** Everything's frozen at the same minute.
+- **Tickets are tickets.** Every point is a help desk ticket with a subject and a
+  resolution ("User is cold." "Applied cat."). The list gives a clue for the ones
+  still open, but only in rooms you've been to.
 - **Brayden.** Always on a screen before he's in a room. Password: `Brayden1.`
 - **Mel's name.** The door calls him Mel Home Two, off his wifi. Merle calls him IT. The
   battery backup is the only thing in town that gets it right.

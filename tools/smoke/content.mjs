@@ -17,7 +17,7 @@ export async function content() {
 
 export async function check(say) {
   const m = await content();
-  const { ROOMS, ITEMS, PEOPLE, DEATHS, HINTS, SAYINGS, DEFAULTS, MEL, LOST, END } = m;
+  const { ROOMS, ITEMS, PEOPLE, DEATHS, HINTS, SAYINGS, DEFAULTS, MEL, LOST, END, TICKETS } = m;
   const bad = [];
   const uses = { set: new Set(), need: new Set(), give: new Set(), has: new Set(), die: new Set(), died: new Set(), ticket: new Set() };
   const lines = [];
@@ -101,15 +101,18 @@ export async function check(say) {
       choices(t.topics ?? [], `${at}.topics`, room);
     }
   }
-  for (const [id, i] of Object.entries(ITEMS)) (reply(i.look, `item.${id}`), reply(i.lick, `item.${id}.lick`), reply(i.miss, `item.${id}.miss`));
+  for (const [id, i] of Object.entries(ITEMS)) (reply(i.look, `item.${id}`), reply(i.held, `item.${id}.held`), reply(i.lick, `item.${id}.lick`), reply(i.miss, `item.${id}.miss`));
   for (const [i, r] of Object.entries(MEL.with ?? {})) reply(r, `mel.with.${i}`);
   for (const v of ["look", "use", "talk", "lick"]) reply(MEL[v], `mel.${v}`);
   for (const [id, d] of Object.entries(DEATHS)) [d.title, d.text, d.button, d.hint].forEach((t) => page(t, `death.${id}`));
+  for (const [id, t] of Object.entries(TICKETS)) [t.title, t.fix, t.hint].forEach((l) => page(l, `ticket.${id}`));
   HINTS.forEach((h, i) => (cond(h.if, `hint.${i}`), h.say.forEach((t) => page(t, `hint.${i}`))));
   for (const [k, t] of [...Object.entries(SAYINGS), ...Object.entries(DEFAULTS).flatMap(([k, l]) => l.map((t) => [k, t])), ...LOST.map((t) => ["lost", t]), ["end", END.text]]) page(t, k);
 
   for (const f of uses.need) if (!uses.set.has(f)) bad.push(`flag "${f}" is checked but never set`);
   for (const i of Object.keys(ITEMS)) if (!uses.give.has(i)) bad.push(`item "${i}" can't be found`);
+  for (const t of uses.ticket) if (!TICKETS[t]) bad.push(`ticket "${t}" isn't in the list`);
+  for (const t of Object.keys(TICKETS)) if (!uses.ticket.has(t)) bad.push(`ticket "${t}" can't be closed`);
   for (const d of Object.keys(DEATHS)) if (!uses.die.has(d)) bad.push(`death "${d}" can't happen`);
   for (const [where, t] of lines) {
     if (/[–—]/.test(t)) bad.push(`${where}: has a dash: ${t}`);
