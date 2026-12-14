@@ -1,7 +1,7 @@
 // Reads every line in the game without starting it. Catches the things a
 // playthrough can miss: dead flags, typos in ids, and bad habits.
 import { build } from "vite";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -120,6 +120,9 @@ export async function check(say) {
   HINTS.forEach((h, i) => (cond(h.if, `hint.${i}`), h.room && !ROOMS[h.room] && bad.push(`hint.${i}: no such room "${h.room}"`), h.say.forEach((t) => page(t, `hint.${i}`))));
   for (const [k, t] of [...Object.entries(SAYINGS), ...Object.entries(DEFAULTS).flatMap(([k, l]) => l.map((t) => [k, t])), ...LOST.map((t) => ["lost", t]), ["end", END.text]]) page(t, k);
 
+  // Cutscenes can set one halfway through, and that's code.
+  const rooms = new URL("../../src/rooms/", import.meta.url);
+  for (const f of readdirSync(rooms)) for (const [, k] of readFileSync(new URL(f, rooms), "utf8").matchAll(/\bs\.set\("(\w+)", true\)/g)) uses.set.add(k);
   for (const f of uses.need) if (!uses.set.has(f)) bad.push(`flag "${f}" is checked but never set`);
   for (const i of Object.keys(ITEMS)) if (!uses.give.has(i)) bad.push(`item "${i}" can't be found`);
   for (const t of uses.ticket) if (!TICKETS[t]) bad.push(`ticket "${t}" isn't in the list`);

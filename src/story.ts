@@ -96,7 +96,7 @@ export const ITEMS: Record<string, Item> = {
   },
   sign: {
     name: "laminated sign", also: ["sign", "please use other door", "door sign"],
-    icon: at(24, 22, path("M-15,-6 L0,-17 L15,-6", "none", { s: 2 }) + rect(-20, -6, 40, 27, "#fffdf4", { s: 2.4, x: 'rx="2"' }) + rect(-17, -3.4, 34, 6, "#f2b632", { s: 0 }) + text("USE OTHER", 0, 10, 6.6, INK, { align: "middle" }) + text("DOOR", 0, 18, 7.4, INK, { align: "middle" }), 1, 6),
+    icon: at(24, 22, path("M-15,-6 L0,-17 L15,-6", "none", { s: 2, sc: "#fff" }) + rect(-20, -6, 40, 27, "#fffdf4", { s: 2.4, x: 'rx="2"' }) + rect(-17, -3.4, 34, 6, "#f2b632", { s: 0 }) + text("OTHER", 0, 10.4, 7.8, INK, { align: "middle" }) + text("DOOR", 0, 18.6, 7.8, INK, { align: "middle" }), 1, 6),
     look: "PLEASE USE OTHER DOOR. It doesn't say which door. It's true wherever you put it, as long as there's another one.",
     lick: "Plastic, sealed on all four sides. You've licked the rules, and they don't taste of anything.",
     miss: [{ loop: [
@@ -106,7 +106,10 @@ export const ITEMS: Record<string, Item> = {
   },
   rack: {
     name: "coat rack", also: ["rack", "coat", "first in line", "man", "him", "hat"],
-    icon: at(24, 25, path("M0,20 V-6 M0,14 L-9,21 M0,14 L9,21", "none", { s: 5 }) + path("M0,20 V-6 M0,14 L-9,21 M0,14 L9,21", "none", { s: 2, sc: "#a0694a" }) + path("M-5,-12 Q-13,-10 -14,0 L-12,14 H12 L14,0 Q13,-10 5,-12Z", "#d3a365", { s: 2.4 }) + path("M-13,-14 Q0,-19 13,-14 L12,-11 Q0,-9 -12,-11Z M-7,-15 Q-7,-23 0,-22 Q7,-23 7,-15Z", "#7a4a34", { s: 2 })),
+    icon: at(24, 25, path("M0,21 V-6 M0,15 L-9,21 M0,15 L9,21", "none", { s: 5.4 }) + path("M0,21 V-6 M0,15 L-9,21 M0,15 L9,21", "none", { s: 2.4, sc: "#c98a5c" }) +
+      path("M-7,-12 Q-14,-9 -16,5 L-11,6.4 L-7,-3Z M7,-12 Q14,-9 16,5 L11,6.4 L7,-3Z", "#b98548", { s: 2 }) + path("M-5,-13 Q-9,-12 -9,-5 L-8.6,9 Q0,11.4 8.6,9 L9,-5 Q9,-12 5,-13Z", "#d3a365", { s: 2.2 }) + path("M0,-11 V9.6", "none", { s: 1.6 }) + circ(3, -4, 1.1, INK, { s: 0 }) + circ(3, 2, 1.1, INK, { s: 0 }) +
+      path("M-13,-14 Q0,-19 13,-14 L12,-11 Q0,-9 -12,-11Z M-7,-15 Q-7,-23 0,-22 Q7,-23 7,-15Z", "#7a4a34", { s: 2 })),
+    towed: true,
     look: "You've got hold of the man at the front of the line. The line's got hold of you.",
     lick: "Wool, rain, a little mothball.",
     miss: [{ loop: [
@@ -126,7 +129,7 @@ export const ITEMS: Record<string, Item> = {
   },
   coffee: {
     name: "old coffee", also: ["coffee", "walts coffee", "cup", "cold coffee"],
-    icon: at(24, 26, path("M-12,-13 H12 L9,18 H-9Z", "#fffaf0", { s: 2.4 }) + path("M-14,-19 H14 V-12 H-14Z", "#5a3320", { s: 2.2 }) + path("M-11,-3 H11 L10,8 H-10Z", "#c98a3a", { s: 0 }) + text("WALT", 0, 5.4, 7.6, "#fff", { align: "middle" }), 1, 5),
+    icon: at(24, 26, path("M-12,-13 H12 L9,18 H-9Z", "#fffaf0", { s: 2.4 }) + path("M-14,-19 H14 V-12 H-14Z", "#5a3320", { s: 2.2 }) + path("M-11,-3 H11 L10,8 H-10Z", "#c98a3a", { s: 0 }) + text("WALT", 0, 4.6, 5.8, "#fff", { align: "middle" }), 1, 5),
     look: "It says WALT. It's nine days old, and something in there's getting organized.",
     lick: "You put your tongue on it. It puts something on your tongue.",
     miss: [{ loop: [

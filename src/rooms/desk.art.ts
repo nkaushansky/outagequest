@@ -118,7 +118,7 @@ function serving(v: View): string {
 
 /** Take one. There's no rush. */
 function numbers(): string {
-  let s = path("M129,158 L127,184 Q134,180 141,185 L143,158Z", "#fffdf4", { s: 1.8 }) + text("41", 135.4, 177.4, 8.4, NAVY, { align: "middle" }) + stroke("M129.6,168.4 h11", 1, "#b9aecb");
+  let s = path("M129,158 L127,184 Q134,180 141,185 L143,158Z", "#fffdf4", { s: 1.8 }) + text("14", 135.4, 177.4, 8.4, NAVY, { align: "middle" }) + stroke("M129.6,168.4 h11", 1, "#b9aecb");
   s += path("M121,146 Q120,128 136,128 Q152,128 152,146 V158 Q152,164 146,164 H126 Q121,164 121,158Z", TEAL, { s: 2.4 }) + flat("M143,130.4 Q150.6,134 150.6,146 V157.6 Q150.6,162.6 146,162.6 H141 Q146,146 143,130.4Z", TEAL2) + rect(125.4, 159.4, 21, 4, INK, { s: 0 });
   s += circ(135.4, 144.6, 11.8, PAPER, { s: 1.7 }) + text("TAKE", 135.4, 143.6, 6.4, NAVY, { align: "middle" }) + text("ONE", 135.4, 150.6, 6.8, NAVY, { align: "middle" });
   return g("numbers", s);
@@ -132,6 +132,8 @@ function board(v: View): string {
   const pen = "#23776d";
   if (v.next) s += stroke("M295,79 Q312,71 324,77 Q304,84 294,92 Q312,85 326,89 Q308,96 297,103 Q312,99 322,101", 6.6, "#8fc0bb", 0.5) + stroke("M301,81 L311.6,73 L310,105", 6.2, pen);
   else s += `<ellipse cx="310" cy="89" rx="12" ry="15.4" fill="none" stroke="${pen}" stroke-width="7.4" transform="rotate(5 310 89)"/>` + stroke("M286,77 l-7,-4 M283,88 h-8.6 M334,77 l7,-4 M337,88 h8.6", 2.4, pen);
+  // The day she got it there.
+  s += text("3.2021", 242, 117, 6.6, "#2b3f7a", { font: "soft", r: -3 });
   s += rect(254, 123.6, 72, 5.4, STEEL, { s: 1.8 }) + rect(260, 120.4, 14, 3.6, pen, { s: 1.3 }) + rect(278, 120.4, 14, 3.6, "#2b3f7a", { s: 1.3 });
   return g("board", s);
 }
@@ -143,7 +145,12 @@ function sampler(): string {
   for (let i = 0; i < 17; i++) for (const y of [80.4, 127.6]) { const q = `M${n(483.6 + i * 5.3 - 1.4)},${y - 1.4} l2.8,2.8 m0,-2.8 l-2.8,2.8 `; if (i % 2) a += q; else b += q; }
   for (let i = 1; i < 9; i++) for (const x of [483.6, 568.4]) { const q = `M${x - 1.4},${n(80.4 + i * 5.3 - 1.4)} l2.8,2.8 m0,-2.8 l-2.8,2.8 `; if (i % 2) a += q; else b += q; }
   s += stroke(a, 1.2, "#c8536a") + stroke(b, 1.2, TEAL);
-  s += text("IT HAPPENS", 526, 98.4, 11.4, "#86538a", { align: "middle" }) + text("TO EVERYBODY.", 526, 109.4, 8.9, "#86538a", { align: "middle" }) + text("IT, over the phone", 526, 121, 6.6, "#4c6a48", { align: "middle", font: "soft" });
+  s += text("IT HAPPENS", 526, 98.4, 11.4, "#86538a", { align: "middle" }) + text("TO EVERYBODY.", 526, 109, 8.2, "#86538a", { align: "middle" }) + text("IT, over the phone", 526, 121, 6.6, "#4c6a48", { align: "middle", font: "soft" });
+  // Flowers. She ran out of wall before she ran out of thread.
+  for (const x of [492, 560]) {
+    const x1 = (px: number, py: number) => `M${n(x + px - 1.2)},${n(118 + py - 1.2)} l2.4,2.4 m0,-2.4 l-2.4,2.4 `;
+    s += stroke(x1(0, -3.6) + x1(3.6, 0) + x1(-3.6, 0) + x1(0, 3.6), 1.2, "#c8536a") + stroke(x1(0, 0), 1.2, "#e0a33a");
+  }
   return g("sampler", s);
 }
 
@@ -158,10 +165,10 @@ function phone(x: number, y: number, off = false): string {
 }
 
 /** Two coats cold, behind a desk built for July. */
+const shadow = () => flat("M218,283 H394 L408,295 H226Z", "#1d1440", 0.4);
 function hers(): string {
-  let s = flat("M218,283 H394 L408,295 H226Z", "#1d1440", 0.4);
   // The old screen. It's facing her. It hasn't got anything to say.
-  s += path("M246,218 h14 l2,6 h-18z", "#3b3558", { s: 2 }) + poly([[238, 180], [262, 174], [264, 216], [239, 213]], "#4b4566", { s: 2.4 }) + poly([[243, 183.6], [259, 179.4], [260.6, 211], [244, 209]], SCREEN, { s: 1.4 });
+  let s = path("M246,218 h14 l2,6 h-18z", "#3b3558", { s: 2 }) + poly([[238, 180], [262, 174], [264, 216], [239, 213]], "#4b4566", { s: 2.4 }) + poly([[243, 183.6], [259, 179.4], [260.6, 211], [244, 209]], SCREEN, { s: 1.4 });
   s += stroke("M229,210 L226,194 M232,210 L233,190 M235,210 L239,196", 4.4, INK) + stroke("M229,210 L226.4,195", 2, "#ffc94f") + stroke("M232,210 L233,191.4", 2, TEAL) + stroke("M235,210 L238.6,197", 2, "#ff8fa3") + path("M226,208 H238 L237,224 H227Z", "#86538a", { s: 2 });
   s += poly([[231, 221], [385, 221], [392, 230], [224, 230]], "#b97f5c", { s: 2.4 });
   return s;
@@ -169,7 +176,7 @@ function hers(): string {
 const hersFront = () => rect(236, 236, 144, 36, "#6f4038", { s: 2.2 }) + flat("M237,237 H379 V242 H237Z", "#4a2834") + rect(236, 272, 144, 11, "#1d1535", { s: 0 }) + rect(230, 235, 12, 48, "#8a5544", { s: 2.2 }) + rect(376, 235, 12, 49, "#8a5544", { s: 2.2 }) + flat("M382,236 h5 v47 h-5z", "#6f4038") + rect(224, 230, 168, 6, "#8f5a45", { s: 2.2 });
 
 /** `offHook` is a spare switch, for when the other half of it is in her hand. */
-const hphone = (v: View) => g("hphone", phone(370, 226, v.offHook));
+const hphone = (v: View) => g("hphone", phone(370, 226, v.calling));
 
 /** 1974. It's got one job, and a light for when it isn't allowed. */
 function heater(v: View): string {
@@ -211,7 +218,7 @@ function mydesk(): string {
 }
 
 /** Not a fingerprint on it. Somebody's been round with a cloth. */
-const myphone = () => g("myphone", phone(504, 226) + path("M518,196 q1,5 5,6 q-4,1 -5,6 q-1,-5 -5,-6 q4,-1 5,-6", "#fff", { s: 1.2 }));
+const myphone = (v: View) => g("myphone", phone(504, 226, v.offHook) + path("M518,196 q1,5 5,6 q-4,1 -5,6 q-1,-5 -5,-6 q4,-1 5,-6", "#fff", { s: 1.2 }));
 
 /** Nine birthdays. Somebody panicked one year. */
 function cards(): string {
@@ -234,18 +241,18 @@ function envelope(v: View): string {
 
 /** It's the most comfortable chair in the building. It's never come up. */
 function chair(): string {
-  let s = rect(664, 128, 80, 29, PAPER, { s: 2.4, x: 'rx="2"' }) + flat("M665.4,129.4 H742.6 V133 H665.4Z", TEAL) + text("WAITING", 704, 143.4, 9.6, NAVY, { align: "middle" }) + text("TO SEE IT", 704, 153.4, 9.6, NAVY, { align: "middle" });
+  let s = rect(664, 92, 80, 29, PAPER, { s: 2.4, x: 'rx="2"' }) + flat("M665.4,93.4 H742.6 V97 H665.4Z", TEAL) + text("WAITING", 704, 107.4, 9.6, NAVY, { align: "middle" }) + text("TO SEE IT", 704, 117.4, 9.6, NAVY, { align: "middle" });
   s += flat("M672,283 H736 L746,291 H680Z", "#0c0618", 0.45) + stroke("M683,240 V285 M725,240 V285 M690,240 V276 M718,240 V276", 6, INK) + stroke("M683,240 V284 M725,240 V284", 2.6, STEEL) + stroke("M690,240 V275 M718,240 V275", 2, STEEL2);
   s += path("M681,180 Q704,172 727,180 Q731,204 726,230 H682 Q677,204 681,180", "#d99a4a", { s: 2.6 }) + flat("M718,177.6 Q724,179 725.8,181 Q729.4,204 725,229 H716 Q721,204 718,177.6", "#a86a38") + stroke("M687,186 Q700,181 712,182", 2, "#ffd79a");
   s += path("M679,230 Q704,224 729,230 L733,243 Q704,250 675,243Z", "#e0a556", { s: 2.6 }) + flat("M676.6,240 Q704,246.4 731.8,240 L732.4,242.4 Q704,249 676,242.4Z", "#a86a38");
-  return stroke("M678,38 V130 M730,38 V130", 1.6, "#7a6ea6") + g("chair", s);
+  return stroke("M678,38 V94 M730,38 V94", 1.6, "#7a6ea6") + g("chair", s);
 }
 
 export function draw(v: View): string {
   let s = wall() + cubes() + ceiling() + corner() + rug(v);
   s += door() + serving(v) + numbers() + board(v) + sampler();
-  s += hers() + hersFront() + hphone(v) + heater(v);
-  s += flat("M430,283 H646 L662,295 H440Z", "#1d1440", 0.4) + seat() + top() + mydesk() + flat("M444,188 H476 L496,225 H436Z", "#fff0b0", 0.34) + lamp() + myphone() + cards() + envelope(v) + chair();
+  s += shadow() + g("hdesk", hers() + hersFront()) + hphone(v) + heater(v);
+  s += flat("M430,283 H646 L662,295 H440Z", "#1d1440", 0.4) + seat() + top() + mydesk() + flat("M444,188 H476 L496,225 H436Z", "#fff0b0", 0.34) + lamp() + myphone(v) + cards() + envelope(v) + chair();
   return s;
 }
 

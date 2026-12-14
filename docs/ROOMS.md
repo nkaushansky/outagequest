@@ -61,7 +61,15 @@ use: [{ do: [{ set: "taken" }, { give: "boat" }, { sfx: "paper" }, "You take the
 
 Changes land with the line that comes after them, so write the change and then
 the line that describes it. If there's no line left, they land with the last one.
-A `scene` in between keeps the two apart.
+A `scene`, a `pose` or a `walk` in between keeps the two apart.
+
+`{ pose }` is `"reach"`, `"up"`, `"call"` or `"phone"`. Using something picks one
+by itself: `"up"` if the thing's above his head, or else `"reach"`. `"call"` is a
+desk phone. Draw the real one off its hook while he's got it (`offhook` in
+`desk.ts`).
+
+An item with `towed: true` is too big for a pocket. Mel puts an arm out behind
+him, and the room draws the thing on the end of it.
 
 Other parts of a thing: `with` (an item used on it, `"*"` catches the rest),
 `topics` (conversation, offered after `talk`), `stand` (where Mel stands, so he
@@ -103,13 +111,17 @@ motion: with `still` on, put everything where it would've ended up.
   If `play` keeps its own state, don't move anything.
 - An actor called `"mel"` borrows Mel's frames. That's how he gets into a
   revolving door. It doesn't need an entry in `things`.
+- `play` can return a `clip`, a box in the room that nothing shows outside of.
+  It's how you get somebody through a doorway: walk them out of the box.
 - State outside the room object has to be put back by the room's `reset()`. It
   runs every time the room's set up.
 - `music` can be a list with `if`s, like everything else.
 
 Scenes get a `Stage`. `walkMel`, `flipMel`, `pan`, `fade`, `art` and `over` do
 what they say. `follow(() => x)` keeps the camera on somebody who's moving, until
-the scene ends. It calls off any `pan` still going. When somebody talks, the camera gets them both in by itself if
+the scene ends. It calls off any `pan` still going. `set(flag, on)` changes a flag
+in the middle of things, when the picture has to change before the next line
+does. When somebody talks, the camera gets them both in by itself if
 there's room. If there isn't, and it matters, write a scene with a `pan`.
 
 Long walks go wrong on slow phones. Never wait a fixed time for somebody to get
@@ -122,6 +134,10 @@ there: wait for the walk (`walkers.ts`, `cue`).
 - Letters are outlines (`text()`), so nothing depends on a font loading. Keep
   about 4 units of space inside a sign.
 - Anything that moves on its own is an `actor`. Blinking lights go in `fx`.
+- Somebody who talks needs a frame for it, and it has to read from the sofa: a
+  mouth that opens under a moustache doesn't.
+- If he sits down, draw him sitting down (`rest` in `desk.ts`). Hiding him and
+  fading is for when there isn't a chair.
 - Mel is about 180 tall. Feet go on the `floor` band. Leave it clear.
 - `rug`, `road` and `sky` are background: they only get the tap if nothing else
   is close.

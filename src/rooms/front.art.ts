@@ -215,7 +215,7 @@ const intercom = () => g("intercom", rect(931, 149, 27, 46, STEEL, { s: 2.4, x: 
 /** NAME, and HERE TO SEE. Channel 6 got here first. */
 function clipboard(v: View): string {
   let s = path("M983,150 v6", "none", { s: 2.6 }) + rect(966, 158, 35, 47, "#8f5a45", { s: 2.4, x: 'rx="2"' }) + rect(969, 163, 29, 39, PAPER, { s: 1.6 }) + path("M976,162 v-4 h4 q0,-4 3.5,-4 q3.5,0 3.5,4 h4 v4z", STEEL, { s: 2 });
-  s += text("NAME", 976.2, 171, 4.4, INK, { align: "middle", font: "soft" }) + text("TO SEE", 990, 171, 4.4, INK, { align: "middle", font: "soft" }) + lines("M970,173 h27 M983,164 v37", 1.1) + lines("M970,180.4 h27 M970,187.4 h27 M970,194.4 h27", 0.9, "#a9a0c4");
+  s += text("NAME", 975.6, 171, 3.8, INK, { align: "middle", font: "soft" }) + text("TO SEE", 990.6, 171, 3.8, INK, { align: "middle", font: "soft" }) + lines("M970,173 h27 M983,164 v37", 1.1) + lines("M970,180.4 h27 M970,187.4 h27 M970,194.4 h27", 0.9, "#a9a0c4");
   s += lines("M972,178 q2,-4 3,-1 t3,-1 t3,0 M985.4,178 q2,-4 3,-1 t3,-1 t4,0", 1.2, "#57506e");
   if (v.signed) s += text("MEL", 976.2, 186.6, 6, "#1f5fc0", { align: "middle", font: "soft", r: -4 }) + text("MEL", 990.6, 186.4, 6, "#1f5fc0", { align: "middle", font: "soft", r: -4 });
   // The pen's on a string. They've been let down before.

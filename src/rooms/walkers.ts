@@ -1,14 +1,14 @@
 // Brayden and Gail, on the move: the trips he takes when the camera goes off,
 // and the revolving door they end up in. Used by the lobby and by out front.
-import { GONE, type Actor, type Moment, type Stage } from "../types";
-import { at } from "../art/kit";
+import { GONE, type Actor, type Box, type Moment, type Stage } from "../types";
+import { INK, at } from "../art/kit";
 import { CREW_FAR, braydenBody, gailBody } from "../art/crew";
 import { DOOR, doorBack, doorFront } from "../art/door";
 
 export type Who = "brayden" | "gail";
 type Rider = Who | "mel";
 const K = 0.92;
-const BOX: [number, number, number, number] = [-96, -206, 192, 222];
+const BOX: Box = [-96, -206, 192, 222];
 const STEPS = 8;
 const strip = (name: string, draw: (walk: number) => string) =>
   Object.fromEntries(Array.from({ length: STEPS }, (_, i) => [name + i, draw(i / STEPS)]));
@@ -55,6 +55,8 @@ const SLOT: Partial<Record<Rider, number>> = { brayden: 0, gail: 0.5 };
 
 /** The door, and whoever's in it. `flip`: seen from the street. */
 export function roundabout(cx: number, y: number, flip = false): Actor[] {
+  // Elbows in. It's a small door, and one of them's got a camera.
+  const clip: Box = [cx - 66, y - 240, 132, 280];
   const quarter = (t: number, s: Moment) => (spinning(s) ? (lap(t) * 4 + 0.5) % 1 : 0.5);
   const glass = (name: string, draw: (q: number) => string): Actor => ({
     id: "revolving", box: DOOR.box, glass: true,
@@ -74,7 +76,7 @@ export function roundabout(cx: number, y: number, flip = false): Actor[] {
       // their arms out. Crossing over, they're walking.
       const step = lap(t) * 5, w = Math.floor(step * STEPS) % STEPS;
       const frame = who === "mel" ? (s.still ? "idle" : "walk" + (Math.floor(step * 12) % 12)) : s.still || Math.abs(side) < 0.42 ? "open" : (who === "gail" ? "W" : "w") + w;
-      return { frame, x: cx + side * 27, y: y + 3 + deep * 6, sx: (near ? -1 : 1) * (0.74 + 0.2 * Math.abs(deep)) };
+      return { frame, x: cx + side * 27, y: y + 3 + deep * 6, sx: (near ? -1 : 1) * (0.74 + 0.2 * Math.abs(deep)), clip };
     },
   });
   return [glass("b", doorBack), rider("brayden", false), rider("gail", false), rider("mel", false), rider("brayden", true), rider("gail", true), rider("mel", true), glass("f", doorFront)];
@@ -105,7 +107,7 @@ export async function caught(s: Stage, cx: number): Promise<void> {
 // ------------------------------------------------------------------- their marks
 
 export const MARK = { gail: 1196, brayden: 1330, y: 303 };
-export const PODIUM = { x: 1316, y: 300, box: [-44, -134, 88, 144] as [number, number, number, number] };
+export const PODIUM = { x: 1316, y: 300, box: [-44, -134, 88, 144] as Box };
 
 /** Where they stand when he's on the air. */
 export const onMarks = (): Actor[] => [
@@ -131,10 +133,28 @@ export function cue(): { up: Promise<void>; go: () => void } {
   return { up, go };
 }
 
-interface Walker { x: number; y: number; left: boolean; pose: string; outside: boolean; scale: number; gone: boolean; talk: number; leg: { x: number; y: number; t0: number; ms: number; ok: () => void } | null }
+interface Walker {
+  x: number; y: number; left: boolean; pose: string; outside: boolean; scale: number; gone: boolean; talk: number; landed: number;
+  /** Nothing outside this shows. For going through doorways. */
+  clip: Box | null;
+  leg: { x: number; y: number; scale: number; t0: number; ms: number; ok: () => void } | null;
+}
 
 /** What you can see the street through, from the lobby. */
-const PANES: [number, number, number, number][] = [[36, 90, 121, 164], [167, 88, 145, 166], [321, 88, 120, 166]];
+const PANES: Box[] = [[36, 90, 121, 164], [167, 88, 145, 166], [321, 88, 120, 166]];
+
+/** What's between the end of the floor cord and her camera, wherever she's taken it. */
+export function slack(c: CanvasRenderingContext2D, x: number): void {
+  const a = 1112, b = x - 12, k = Math.sign(b - a) || 1;
+  for (const [w, colour] of [[5.4, INK], [3, "#ff8a3a"]] as const) {
+    c.beginPath();
+    c.moveTo(a, 278);
+    for (let p = a + k * 12; (b - p) * k > 0; p += k * 12) c.lineTo(p, 279 + 4.4 * Math.sin((p - a) / 37) * Math.min(1, Math.abs(b - p) / 40));
+    c.lineTo(b, 279);
+    Object.assign(c, { lineWidth: w, strokeStyle: colour, lineCap: "round", lineJoin: "round" });
+    c.stroke();
+  }
+}
 
 /** Takes over from the actors, moves them about, and gives them back. */
 export class Trip {
@@ -146,7 +166,7 @@ export class Trip {
   pace: number;
 
   constructor(private s: Stage, readonly quick: boolean) {
-    const w = (x: number, y: number, left: boolean): Walker => ({ x, y, left, pose: "", outside: false, scale: 1, gone: false, talk: 0, leg: null });
+    const w = (x: number, y: number, left: boolean): Walker => ({ x, y, left, pose: "", outside: false, scale: 1, gone: false, talk: 0, landed: 0, clip: null, leg: null });
     this.who = { gail: w(MARK.gail, MARK.y, false), brayden: w(MARK.brayden, MARK.y - 4, true) };
     this.pace = quick ? 0.75 : 0.36;
   }
@@ -194,7 +214,8 @@ export class Trip {
 
   private frame(who: Who, w: Walker, now: number): string {
     const on = this.light;
-    if (w.leg) {
+    // One foot after the other, and that goes for corners.
+    if (w.leg || (!w.pose && now - w.landed < 90)) {
       const step = Math.floor((Math.abs(w.x) / (CREW_FAR * K)) * STEPS) % STEPS;
       return (who === "gail" ? (on ? "W" : "w") : "w") + (w.left ? STEPS - 1 - step : step);
     }
@@ -231,8 +252,10 @@ export class Trip {
         const k = Math.min(1, (now - l.t0) / l.ms);
         w.x = l.x + (this.to[who].x - l.x) * k;
         w.y = l.y + (this.to[who].y - l.y) * k;
+        w.scale = l.scale + (this.to[who].scale - l.scale) * k;
         if (k >= 1) {
           w.leg = null;
+          w.landed = now;
           l.ok();
         }
       }
@@ -240,6 +263,11 @@ export class Trip {
       const img = this.s.frame(who, this.frame(who, w, now));
       if (!img) continue;
       c.save();
+      if (w.clip) {
+        c.beginPath();
+        c.rect(...w.clip);
+        c.clip();
+      }
       c.globalAlpha = outside ? 0.86 : 1;
       c.translate(w.x, w.y);
       c.scale((w.left ? -1 : 1) * w.scale, w.scale);
@@ -247,16 +275,17 @@ export class Trip {
       c.restore();
     }
   }
-  private to = { gail: { x: 0, y: 0 }, brayden: { x: 0, y: 0 } };
+  private to = { gail: { x: 0, y: 0, scale: 1 }, brayden: { x: 0, y: 0, scale: 1 } };
 
-  walk(who: Who, x: number, y?: number, pace = this.pace): Promise<void> {
+  /** `scale`: how big he is by the time he gets there. It's a long way up. */
+  walk(who: Who, x: number, y?: number, pace = this.pace, scale = this.who[who].scale): Promise<void> {
     const w = this.who[who];
     w.pose = "";
     w.leg?.ok();
     w.left = Math.abs(x - w.x) < 2 ? w.left : x < w.x;
-    this.to[who] = { x, y: y ?? w.y };
+    this.to[who] = { x, y: y ?? w.y, scale };
     const ms = this.s.still ? 30 : Math.max(60, Math.hypot(x - w.x, (y ?? w.y) - w.y) / pace);
-    const p = new Promise<void>((ok) => (w.leg = { x: w.x, y: w.y, t0: performance.now(), ms, ok }));
+    const p = new Promise<void>((ok) => (w.leg = { x: w.x, y: w.y, scale: w.scale, t0: performance.now(), ms, ok }));
     // Through the stage's clock, so a scene that's been cut short stays cut.
     return p.then(() => this.s.wait(0));
   }
@@ -277,6 +306,8 @@ export class Trip {
     this.s.sfx("plug");
     this.light = true;
     marks.dark = false;
+    // The wall knows before anybody's said so.
+    this.s.set("unplugged", false);
     await this.s.wait(this.quick ? 160 : 420);
     g.pose = "";
   }

@@ -1,6 +1,7 @@
 // Everybody who isn't Mel. Busts sit with the collar at (0, 0);
 // full figures stand with their feet at (0, 0).
 import { INK, at, circ, path, poly, rect, text } from "./kit";
+import { mel, type MelPose } from "./mel";
 
 const eyes = (x1: number, x2: number, y: number, r: number, o: { lid?: string; dx?: number; shut?: boolean } = {}) =>
   o.shut
@@ -59,9 +60,9 @@ export function brayden(o: { talk?: boolean; blink?: boolean } = {}): string {
 }
 
 /** What the mattress store's television is showing. 80 x 60. */
-export function onAir(o: { talk?: boolean; blink?: boolean } = {}): string {
+export function onAir(o: { talk?: boolean; blink?: boolean; guest?: MelPose } = {}): string {
   return `<clipPath id="tube"><rect x="0" y="0" width="80" height="60" rx="5"/></clipPath><g clip-path="url(#tube)"><rect width="80" height="60" fill="#3c6fb8"/>` +
-    `<path d="M0,12h80M0,26h80" stroke="#5f90d4" stroke-width="5" opacity=".5"/>` + at(42, 46, brayden(o), 0.56) +
+    `<path d="M0,12h80M0,26h80" stroke="#5f90d4" stroke-width="5" opacity=".5"/>` + at(o.guest ? 53 : 42, 46, brayden(o), 0.56) + (o.guest ? at(15, 106, mel({ ...o.guest, noShadow: true }), 0.56) : "") +
     `<rect y="47" width="80" height="13" fill="#b3202c"/><rect x="0" y="47" width="17" height="13" fill="#ffd166"/></g>` + text("6", 8.5, 57.5, 12, INK, { align: "middle" }) + text("STILL DOWN", 48, 56.6, 8, "#fff", { align: "middle" });
 }
 

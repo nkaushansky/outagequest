@@ -1,9 +1,9 @@
 // The second floor. The script. The drawing is in second.art.ts.
-import type { Actor, Choice, Entry, Moment, Room, Step } from "../types";
+import type { Actor, Box, Choice, Entry, Moment, Room, Step } from "../types";
 import { GONE } from "../types";
 import { at } from "../art/kit";
 import { LINE_PITCH, coatRack, inLine, outOfMeeting } from "../art/staff";
-import { draw, fore, light } from "./second.art";
+import { draw, fore, light, spokeswoman } from "./second.art";
 import { wearVest } from "./hq";
 
 // ------------------------------------------------------------------ the line
@@ -13,28 +13,35 @@ import { wearVest } from "./hq";
 const Y = 300;
 const HOME = { rack: 905, first: 852 }, DONE = { rack: 1040, first: 987 };
 const DOOR = 1345;
+/** They've been in there since seven. They can wait for each other to go first. */
+const HOLD = 420;
 /** 0 is the rack. 1 to 6 are the line. 7 to 11 were in a meeting. */
 const spots = Array.from({ length: 12 }, () => ({ x: 0, left: false, going: false }));
 let last = 0, met = false;
+
+/** When the meeting broke up. */
+let out = 0;
 
 function tick(t: number, s: Moment): void {
   if (t <= last || s.asking) return;
   const fresh = last === 0 || s.still, dt = Math.min(60, t - last), over = !!s.view.empty, held = !!s.view.held;
   last = t;
-  if (over && !met) for (let i = 7; i < 12; i++) spots[i]!.x = DOOR + (i - 7) * 34;
+  if (over && !met) {
+    out = t;
+    for (let i = 7; i < 12; i++) spots[i]!.x = DOOR + 50;
+  }
   met = over;
-  const { rack, first } = over ? DONE : HOME;
+  const { rack, first } = over || s.view.brought ? DONE : HOME;
+  // Behind him, whichever way he's going. If he turns round, so do they, all the way round.
+  const side = s.mel.flip ? -1 : 1;
   let ahead = s.mel.x;
   spots.forEach((p, i) => {
     let to = i === 0 ? rack : first - (i - 1) * LINE_PITCH;
-    if (held && i < 7) {
-      // Close enough to say they're behind him, and no closer.
-      const gap = i === 0 ? 40 : i === 1 ? 54 : LINE_PITCH, d = ahead - p.x;
-      to = Math.abs(d) <= gap ? p.x : ahead - Math.sign(d) * gap;
-      ahead = to;
-    }
+    if (held && i < 7) ahead = to = ahead - side * (i === 0 ? 40 : i === 1 ? 54 : LINE_PITCH);
     if (fresh && !(held && !s.still)) p.x = to;
-    const d = to - p.x, go = Math.min(Math.abs(d), (held ? 0.9 : i > 6 ? 0.3 : 0.24) * dt);
+    // One at a time. After you. No, after you.
+    if (i > 6 && !s.still && t - out < (i - 7) * HOLD) to = p.x;
+    const d = to - p.x, go = Math.min(Math.abs(d), (held ? 0.9 : i > 6 ? 0.25 : 0.24) * dt);
     p.going = go > 0.2;
     if (p.going) p.left = d < 0;
     else if (!held) p.left = false;
@@ -42,43 +49,61 @@ function tick(t: number, s: Moment): void {
   });
 }
 const reset = () => {
-  last = 0;
+  last = out = 0;
   met = false;
   spots.forEach((p, i) => (p.x = i === 0 ? HOME.rack : HOME.first - (i - 1) * LINE_PITCH));
 };
 
 const member = (i: number): Actor => ({
   id: "line", box: [-52, -198, 104, 208],
-  frames: Object.fromEntries(([0, 1, 2] as const).map((n) => [`p${i}${n}`, i < 7 ? inLine(i - 1, n) : outOfMeeting(i - 7, n)])),
+  // Standing, two kinds of shuffle, and a blink. One of them talks.
+  frames: Object.fromEntries((["0", "1", "2", "0b", ...(i === 1 ? ["0t"] : [])]).map((f) => {
+    const step = +f[0]! as 0 | 1 | 2, mood = { blink: f[1] === "b", talk: f[1] === "t" };
+    return [`p${i}.${f}`, i < 7 ? inLine(i - 1, step, mood) : outOfMeeting(i - 7, step, mood)];
+  })),
   play: (t, s) => {
     tick(t, s);
-    const p = spots[i]!;
-    if (i > 6 && !s.view.empty) return { frame: "", x: GONE, y: 0 };
-    return { frame: `p${i}${p.going ? 1 + (Math.floor(Math.abs(p.x) / 15 + i) % 2) : 0}`, x: p.x, y: Y + (i > 6 ? 2 : 0), sx: p.left ? -1 : 1 };
+    const p = spots[i]!, late = i > 6 && !s.still && t - out < (i - 7) * HOLD;
+    if (i > 6 && (!s.view.empty || late)) return { frame: "", x: GONE, y: 0 };
+    const face = p.going ? "" : i === 1 && s.talking && Math.floor(t / 130) % 2 ? "t" : !s.still && (t + i * 1370) % (3900 + i * 170) < 150 ? "b" : "";
+    return {
+      frame: `p${i}.${p.going ? 1 + (Math.floor(Math.abs(p.x) / 15 + i) % 2) : 0}${face}`, x: p.x, y: Y + (i > 6 ? 2 - Math.max(0, p.x - DOOR) * 0.76 : 0), sx: p.left ? -1 : 1,
+      // Out through the door, and not through the wall next to it.
+      ...(i > 6 && p.x > DOOR - 9 ? { clip: [1308, 82, 78, 240] as Box } : {}),
+    };
   },
 });
 const rack: Actor = {
   id: "rack", box: [-60, -192, 120, 202],
-  frames: { on: coatRack(), vest: coatRack({ vest: true }), held: coatRack({ held: true }), heldvest: coatRack({ held: true, vest: true }) },
+  frames: {
+    on: coatRack(), vest: coatRack({ vest: true }), held: coatRack({ held: true }), heldvest: coatRack({ held: true, vest: true }), heldback: coatRack({ held: true, vest: true, back: true }),
+  },
   play: (t, s) => {
     tick(t, s);
-    const p = spots[0]!;
-    return { frame: s.view.held ? (s.view.vested ? "heldvest" : "held") : s.view.vested ? "vest" : "on", x: p.x, y: Y - (p.going && s.view.held ? Math.abs(Math.sin(p.x / 16)) * 3 : 0), sx: s.view.held && s.mel.x < p.x ? -1 : 1 };
+    const p = spots[0]!, mir = s.mel.x < p.x;
+    return { frame: s.view.held ? (s.view.vested ? (mir ? "heldback" : "heldvest") : "held") : s.view.vested ? "vest" : "on", x: p.x, y: Y - (p.going && s.view.held ? Math.abs(Math.sin(p.x / 16)) * 3 : 0), sx: s.view.held && mir ? -1 : 1 };
   },
 };
 
 // ------------------------------------------------------------------ the meeting
 
+/** The woman on the end does the talking. They had a meeting about it. */
+const speaker: Actor = {
+  id: "meeting", box: [1075, 160, 64, 80], frames: { talk: spokeswoman(true), shut: spokeswoman(false) },
+  play: (t, s) => (s.talking && !s.view.empty ? { frame: Math.floor(t / 130) % 2 ? "talk" : "shut", x: 0, y: 0 } : { frame: "shut", x: GONE, y: 0 }),
+};
+
 /** Somebody's waiting. It's quite a lot of somebody. */
 const bring: Entry[] = [
   { if: "wall_dark", do: [{ lose: "rack" }, "They've got the room. They've got the line, too. You put the rack back down at the front of it."] },
   { do: [
+    { set: "brought" }, { lose: "rack" }, { sfx: "clunk" },
     "You put the coat rack down outside the glass. Six people stop behind it, and look in.",
     ["meeting", "Oh. Do you folks have the room?"],
     "Everybody looks at whoever's in front. That's the coat rack.",
     { check: [{ if: "vest_rack", do: [["second", "He does. He's the INCIDENT COMMANDER."]] }, { do: [["second", "He does."]] }] },
     ["meeting", "So sorry. We were just wrapping up."],
-    { lose: "rack" }, { set: "room_empty" },
+    { set: "room_empty" }, { clear: "brought" },
     "They come out, see a line, and get in the back of it without breaking stride.",
     "Behind them, the sensor looks around for ten seconds. There's nobody to look at.",
     { set: "wall_dark" }, { sfx: "off" }, { ticket: "meeting" },
@@ -126,7 +151,7 @@ const second: Room = {
   floor: { x0: 60, x1: 1400, y0: 306, y1: 326 },
   start: { x: 120, y: 312 },
   music: "upstairs",
-  view: { empty: "room_empty", over: { any: ["wall_dark", "flicked"] }, noVest: "vest_taken", held: "has:rack", vested: "vest_rack", worn: "worn", sticker: "sticker_on" },
+  view: { empty: "room_empty", over: { any: ["wall_dark", "flicked"] }, noVest: "vest_taken", held: "has:rack", brought: "brought", vested: "vest_rack", worn: "worn", sticker: "sticker_on" },
   ways: { down: "stairs", left: "stairs", back: "stairs", right: "warroom", out: "stairs", in: "helpdoor" },
   survey: "The second floor. There are eighty empty desks, and everybody's standing.",
   enter: [
@@ -136,7 +161,7 @@ const second: Room = {
       "Everybody looks around when you come in. You aren't who they're waiting for. They're very nice about it.",
     ] },
   ],
-  actors: [...[6, 5, 4, 3, 2, 1].map(member), rack, ...[11, 10, 9, 8, 7].map(member)],
+  actors: [speaker, ...[6, 5, 4, 3, 2, 1].map(member), rack, ...[11, 10, 9, 8, 7].map(member)],
   things: {
     stairs: {
       name: "stairs", also: ["lobby", "downstairs", "down"], stand: 104, hand: "Go down",
@@ -256,7 +281,7 @@ const second: Room = {
       lick: [{ do: [["second", "Sir. There's an ORDER to these things."]] }],
     },
     rack: {
-      name: "first in line", also: ["coat rack", "rack", "man in the coat", "coat", "hat", "first man", "man", "coatrack"], hand: [{ if: "has:rack", say: "Put back" }, { if: "wall_dark", say: "Straighten" }, { say: "Pick up" }],
+      name: "first in line", also: ["coat rack", "rack", "man in the coat", "coat", "hat", "first man", "man", "coatrack"], stand: [{ if: "wall_dark", at: 1100 }, { at: 964 }], hand: [{ if: "has:rack", say: "Put back" }, { if: "wall_dark", say: "Straighten" }, { say: "Pick up" }],
       look: [
         { if: "has:rack", say: "He's lighter than he looks. It's all coat." },
         { if: ["vest_rack", "wall_dark"], say: "The INCIDENT COMMANDER. There hasn't been one complaint about him." },
@@ -268,7 +293,7 @@ const second: Room = {
         { if: "has:rack", do: [{ lose: "rack" }, { sfx: "clunk" }, "You put him back where he was. Everybody shuffles up behind him, and looks relieved."] },
         { if: "wall_dark", say: "You straighten his hat. He's done enough for one day." },
         { do: [
-          { set: "rack_seen" }, { give: "rack" }, { hold: "rack" }, { sfx: "pop" },
+          { set: "rack_seen" }, { give: "rack" }, { hold: "rack" }, { sfx: "pop" }, { walk: 992 },
           "You pick up the coat rack, and take a step. So does everybody else.",
         ] },
       ],
@@ -298,7 +323,7 @@ const second: Room = {
       with: { ...bring6, ticket: [{ if: "wall_dark", say: "You hold the ticket up to the glass. It's dark enough to think in there now, and they've all left." }, "You hold the ticket up to the glass. The room's too red to read it, and so's the ticket now."] },
     },
     meeting: {
-      name: "meeting", also: ["people in the meeting", "the meeting", "team", "braydens team"], if: "!wall_dark", stand: 1180, person: true, hand: "Wave at",
+      name: "meeting", also: ["people in the meeting", "the meeting", "team", "braydens team"], if: "!wall_dark", stand: 1296, person: true, hand: "Wave at",
       look: "Five people around a table, with folders up in front of their faces. They're looking at the red wall the way you'd look at the sun.",
       use: "You wave. One of them waves back. The sensor sees it, and the light goes a little greener.",
       talk: [{ if: "has:rack", do: [{ check: bring }] }, { do: [{ check: atTheGlass }] }],
@@ -330,7 +355,7 @@ const second: Room = {
       with: bring6,
     },
     sensor: {
-      name: "motion sensor", also: ["sensor", "green light", "motion detector"], stand: 1180, hand: "Wave at",
+      name: "motion sensor", also: ["sensor", "green light", "motion detector"], stand: 1296, hand: "Wave at",
       look: [
         { if: "wall_dark", say: "A motion sensor. It looked around, didn't see anybody, and took the rest of the day." },
         "A motion sensor, with a little green light. As long as somebody in there's moving, the wall stays on. They nod just enough.",
@@ -386,6 +411,14 @@ const second: Room = {
       talk: "You tell it it's doing its best. It clicks, a bit.",
       lick: "You've had enough of that for one day. Electricity's a small town.",
     },
+    column: {
+      name: "column", also: ["columns", "pillar", "pillars", "post"], hand: "Lean on",
+      look: "There are two columns. They hold the building up, all day, and they don't send a weekly update about it. Neither of them's been promoted.",
+      use: "You lean on it. For a second, you look like a man with a plan for the quarter.",
+      talk: "You ask it how it's holding up. It takes the question literally.",
+      lick: "Plaster. It's cool, a bit chalky, and completely committed.",
+      with: { rack: tow("You stand him up next to the column. They've got the same posture. The line can't tell which one it's behind.") },
+    },
     rug: {
       name: "carpet", also: ["floor", "carpet tiles"],
       look: "Teal carpet. It's the only thing up here that's known exactly where it goes since 6:47.",
@@ -413,7 +446,7 @@ const second: Room = {
       s.over((c) => {
         c.save();
         c.beginPath();
-        c.rect(1066, 76, 238, 188);
+        c.rect(1069, 76, 226, 180);
         c.clip();
         c.drawImage(red, 1272 - 60, 283 - 190, 120, 200);
         c.restore();

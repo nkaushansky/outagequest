@@ -125,10 +125,11 @@ function outlet(v: View): string {
 function cord(v: View): string {
   const run = (d: string) => path(d, "none", { s: 5.4 }) + path(d, "none", { s: 3, sc: "#ff8a3a" });
   // Tied to a revolving door. He'd like it noted that it was already there.
-  if (v.looped) return g("cord", run(v.loose ? "M478,274 C496,280 474,292 440,286 Q400,277 356,284 T296,277" : "M468,247 Q467,266 452,269 L296,276") + run("M296,270 q-9,0 -9,6 q0,6 9,6 q7,0 7,-6 q0,-6 -7,-6") + path("M300,281 l9,5", "none", { s: 5.4 }) + path("M300,281 l9,5", "none", { s: 3, sc: "#ff8a3a" }));
+  if (v.tied) return g("cord", run("M468,247 Q467,266 452,269 Q390,274 326,278") + run("M318,272 q-9,0 -9,6 q0,6 9,6 q7,0 7,-6 q0,-6 -7,-6") + run("M322,283 l10,6"));
   const start = v.loose ? "M478,274 C486,276 488,288 504,288" : "M468,247 C466,272 478,288 504,288";
-  const d = start + " Q560,291 620,288 T730,288 Q790,290 812,279 Q836,268 862,276 Q892,285 930,278 Q980,269 1022,277 Q1070,286 1112,278 Q1150,270 1176,279";
-  return g("cord", run(d) + path("M1174,274.5 l10,2.5 l-2,8.5 l-10,-2.5z", "#ff8a3a", { s: 2 }));
+  const d = start + " Q560,291 620,288 T730,288 Q790,290 812,279 Q836,268 862,276 Q892,285 930,278 Q980,269 1022,277 Q1070,286 1112,278";
+  // The last of it's hers, so it goes wherever she does. Unless it's fallen out.
+  return g("cord", v.loose ? run(d + " Q1150,270 1176,279") + path("M1174,274.5 l10,2.5 l-2,8.5 l-10,-2.5z", "#ff8a3a", { s: 2 }) : run(d));
 }
 
 // ---- The front desk ------------------------------------------------------------
@@ -157,7 +158,7 @@ function cups(fewer = false, turned = false): string {
   for (let i = fewer ? 1 : 0; i < 9; i++) {
     const x = n(667 + i * 13.8), old = 8 - i;
     s += at(x, 222, path("M-6.2,-18 H6.2 L4.8,0 Q0,1.5 -4.8,0Z", old > 5 ? "#e6d8bd" : old > 2 ? "#f3e7cf" : PAPER, { s: 1.7 }) + `<path d="M2.6,-17 H5.4 L4.2,-0.6 H2.2Z" fill="#c9a98c" opacity=".55"/>` +
-      (turned ? "" : `<g transform="translate(0,-5) scale(1,1.65)">${text("WALT", -0.2, 0, 3.1, "#2b3f7a", { align: "middle" })}</g>`) +
+      (turned ? "" : `<g transform="translate(0,-5) scale(1,1.65)">${text("WALT", 0.2, 0, 2.6, "#2b3f7a", { align: "middle" })}</g>`) +
       circ(0, -18, 6.2, old > 5 ? "#7a5540" : "#3a1a12", { ry: 2, s: 1.5 }));
   }
   // The first one's grown a lid.
@@ -253,16 +254,23 @@ export const buzzing = (): string => LEAF(0, 0, -90, "#c3e07a", 1.5);
 
 /** Nearly shut. The car's half a floor up and so is Dennis. */
 function elevator(v: View): string {
-  const leaf = (x: number) => rect(x, 120, 38, 144, STEEL, { s: 2.4 }) + `<path d="M${x + 1.5},244 L${x + 36.5},168 V200 L${x + 1.5},263z M${x + 1.5},150 L${x + 20},121.5 h7 L${x + 1.5},164z" fill="#e6ebf6" opacity=".8"/>`;
+  // Sometimes there's somebody's fingers in it.
+  const open = v.prised ? 14 : 0;
+  const leaf = (x: number) => open ? rect(x, 120, 38 - open, 144, STEEL, { s: 2.4 }) + `<path d="M${x + 1.5},234 L${x + 22.5},188 V220 L${x + 1.5},253z" fill="#e6ebf6" opacity=".8"/>` : rect(x, 120, 38, 144, STEEL, { s: 2.4 }) + `<path d="M${x + 1.5},244 L${x + 36.5},168 V200 L${x + 1.5},263z M${x + 1.5},150 L${x + 20},121.5 h7 L${x + 1.5},164z" fill="#e6ebf6" opacity=".8"/>`;
   let s = rect(1058, 112, 98, 152, "#4d4478", { s: 2.6 }) + `<path d="M1061,115 h92 v3 h-92z" fill="#8078a8"/>`;
-  s += rect(1066, 120, 82, 144, "#0c0618", { s: 2 }) + rect(1100, 121, 14, 64, "#2a1f4a", { s: 0 }) + rect(1100, 184, 14, 5, STEEL2, { s: 1.4 });
-  s += leaf(1065) + leaf(1111) + `<path d="M1098,121 h4 v142 h-4z M1144,121 h4 v142 h-4z" fill="${STEEL2}"/>`;
+  s += rect(1066, 120, 82, 144, "#0c0618", { s: 2 }) + rect(1086, 121, 42, 64, "#2a1f4a", { s: 0 }) + rect(1086, 184, 42, 5, STEEL2, { s: 1.4 });
+  s += leaf(1065) + leaf(1111 + open) + `<path d="M${1098 - open},121 h4 v142 h-4z M1144,121 h4 v142 h-4z" fill="${STEEL2}"/>`;
   if (v.calm) {
     const foot = (r: number, hole: boolean) => `<g transform="translate(1107,188) rotate(${r})">` + path("M-5,0 Q-6.5,-8 -6,-15 Q-6.5,-26 1,-26.5 Q8,-26 7,-15 Q6,-8 5,0 Q0,4.5 -5,0", "#37a597", { s: 2.2 }) + `<path d="M-5.6,-10 H5.8 M-5.9,-15 H6.7" stroke="#ffe9b0" stroke-width="2.4"/>` + path("M-5.8,-19 Q-5,-26 1,-26.5 Q7,-26 7,-19 Q0,-16.5 -5.8,-19", "#ff8a3a", { s: 1.6 }) + path("M-4.7,-4 Q0,-7 4.9,-4 Q5,0 4,1 Q0,3.5 -4,1z", "#ff8a3a", { s: 1.6 }) + (hole ? circ(3.2, -23, 2.8, "#eeb48c", { s: 1.4 }) : "") + `</g>`;
     s += foot(25, false) + foot(-21, true);
   }
   return g("elevator", s + rect(1159.5, 186, 9, 20, BRASS, { s: 1.8 }) + circ(1164, 192, 2, "#332a60", { s: 1.2 }) + circ(1164, 200, 2, "#332a60", { s: 1.2 }));
 }
+
+/** Two eyes. The gap's only wide enough for half of each. `hand`: he'd like it back the way it was. */
+export const peeking = (o: { blink?: boolean; hand?: boolean } = {}): string =>
+  [-5, 5].map((x) => (o.blink ? path(`M${x - 4},0 h8`, "none", { s: 2.2, sc: "#e9a981" }) : circ(x, 0, 4.6, "#fff6ea", { s: 1.4 }) + circ(x * 0.62, 0.8, 1.9, INK, { s: 0 }))).join("") +
+  (o.hand ? [0, 1, 2, 3].map((i) => rect(-19.4, 2 + i * 3.8, 9.4, 3.8, "#e9a981", { s: 1.3, x: 'rx="1.9"' })).join("") : "");
 
 const alarm = (v: View) => (v.calm ? "" : `<ellipse cx="1107" cy="94" rx="50" ry="46" fill="url(#glow)"/>`) + g("alarm", circ(1107, 94, 14, BRASS, { s: 2.4 }) + circ(1107, 94, 10, v.calm ? "#4a2138" : "#ff3b30", { s: 2 }) +
   (v.calm ? `<path d="M1101,90 q3,-5 8,-4" stroke="#8a6a86" stroke-width="2" fill="none" stroke-linecap="round"/>` : circ(1106, 92.5, 5.6, "#ffb49a", { s: 0 }) + circ(1105, 91, 2.6, "#fff", { s: 0 })));

@@ -60,7 +60,7 @@ export class Engine {
   private low = false;
   /** He's been tapping through pages, so the next tap is just to put them away. */
   private read = false;
-  private tapped = { id: "", at: 0 };
+  private tapped = { id: "", at: 0, x: 0, y: 0 };
   private quiet = 0;
   /** He's in the game, not on the title or the end card. */
   private playing = false;
@@ -172,7 +172,7 @@ export class Engine {
     return Object.fromEntries(Object.entries(this.room.view).map(([k, c]) => [k, passes(c, this.state)]));
   }
 
-  private outfit = () => ({ worn: this.state.flags.has("worn"), sticker: this.state.flags.has("sticker_on") });
+  private outfit = () => ({ worn: this.state.flags.has("worn"), sticker: this.state.flags.has("sticker_on"), tow: this.state.items.some((i) => ITEMS[i]?.towed) });
 
   /** Play what the room's playing, if the music's started. */
   private tune(start = false): void {
@@ -252,7 +252,7 @@ export class Engine {
     }
     const now = performance.now();
     const twice = id !== null && this.tapped.id === id && now - this.tapped.at < 380;
-    this.tapped = { id: id ?? "", at: now };
+    this.tapped = { id: id ?? "", at: now, x, y };
     if (!id || id === "rug" || id === "road") {
       if (!twice) {
         this.begin();
@@ -284,9 +284,10 @@ export class Engine {
     this.go(f.id, v);
   }
 
-  /** Do something to a thing without having tapped a particular spot on it. */
+  /** Do something to whatever's being looked at. */
   private go(id: string, v: Verb | "with", item?: string): void {
-    const s = this.scene.spot(id);
+    // The bit he tapped, if he tapped it. There might be two of them.
+    const s = this.tapped.id === id ? this.tapped : this.scene.spot(id);
     this.setFocus({ kind: "thing", id });
     void this.command(id, v, s?.x ?? this.scene.where.x, s?.y ?? 200, item);
   }
@@ -445,7 +446,8 @@ export class Engine {
       if (!ok) return;
       this.mark();
       this.scene.face(x);
-      if (v !== "talk") this.scene.pose("reach", 520);
+      // Up, if that's where it is.
+      if (v !== "talk") this.scene.pose((this.scene.spot(id)?.y ?? y) < 200 && !(t.person && v === "with") ? "up" : "reach", 520);
     }
     this.busy = true;
     const key = `${this.room.id}.${id}.${v}`;
@@ -563,6 +565,11 @@ export class Engine {
         spoke = false;
         await this.room.scenes?.[s.scene]?.(this.scene.stage({
           sfx: (n) => this.sound.sfx(n),
+          set: (flag, on) => {
+            if (me !== this.turn) return;
+            this.state.flags[on ? "add" : "delete"](flag);
+            this.refresh();
+          },
           say: (p) => {
             // Somebody started over halfway through. The show doesn't go on.
             if (me !== this.turn) return new Promise(() => {});

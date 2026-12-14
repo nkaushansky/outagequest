@@ -161,7 +161,7 @@ export class Scene {
     return this.get(`mel:${name}:${this.wearing()}`, () =>
       raster(`<g transform="scale(${k})">${mel({ ...MEL_FRAMES[name], ...fit })}</g>`, [x, y, w, h], this.scale));
   }
-  private wearing = () => `${!!this.mel.fit.worn}${!!this.mel.fit.sticker}`;
+  private wearing = () => `${!!this.mel.fit.worn}${!!this.mel.fit.sticker}${!!this.mel.fit.tow}`;
   private moment = (talking: boolean, asking = false): Moment => {
     const m = this.mel;
     return { talking, still: asking || this.still, asking, view: this.view, mel: { x: m.x, y: m.y, flip: m.flip, walking: Math.hypot(m.tx - m.x, m.ty - m.y) > 2 } };
@@ -200,6 +200,7 @@ export class Scene {
     this.panning?.ok();
     this.panning = null;
     Object.assign(this.mel, { ...at, tx: at.x, ty: at.y, pose: "", hidden: false, fit });
+    for (const k of [...this.cache.keys()]) if (k.startsWith("mel:") && !k.endsWith(":" + this.wearing())) this.cache.delete(k);
     this.actorHits.clear();
     this.fit();
     this.cam = this.clampCam(at.x - this.vw / 2);
@@ -272,6 +273,7 @@ export class Scene {
       const c = this.actorHits.get(a.id);
       if (p.x === GONE) continue;
       const u = Math.floor((x - p.x) / (p.sx ?? 1) - a.box[0]), v = Math.floor(y - p.y - a.box[1]);
+      if (p.clip && (x < p.clip[0] || x > p.clip[0] + p.clip[2])) continue;
       if (c && u >= 0 && v >= 0 && u < c.width && v < c.height && c.data[(v * c.width + u) * 4 + 3]! > 120) {
         if (!a.glass) return a.id;
         pane ??= a.id;
@@ -462,7 +464,8 @@ export class Scene {
   }
 
   face(x: number): void {
-    if (Math.abs(x - this.mel.x) > 12) this.mel.flip = x < this.mel.x;
+    // With something in tow he only turns round by walking, or it'd be in front of him.
+    if (Math.abs(x - this.mel.x) > 12 && !this.mel.fit.tow) this.mel.flip = x < this.mel.x;
   }
 
   stop(): void {
@@ -507,7 +510,7 @@ export class Scene {
 
   sleep = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
 
-  stage(extra: Pick<Stage, "sfx" | "say">): Stage {
+  stage(extra: Pick<Stage, "sfx" | "say" | "set">): Stage {
     // If the room changes halfway through, the rest of the scene never comes.
     const reel = this.reel;
     const then = <T>(p: Promise<T>) => p.then((v) => (reel === this.reel ? v : new Promise<T>(() => {})));
@@ -520,7 +523,7 @@ export class Scene {
       hide: (id, h) => void (h ? this.offstage.add(id) : this.offstage.delete(id)),
       pose: (n, ms) => this.pose(n, ms),
       melAt: () => ({ x: this.mel.x, y: this.mel.y }),
-      mel: (pose) => mel({ pose, ...this.mel.fit, noShadow: true }),
+      mel: (pose, vest) => mel({ pose, vest, ...this.mel.fit, noShadow: true }),
       moveMel: (x, y) => Object.assign(this.mel, { x, y, tx: x, ty: y }),
       walkMel: (x, y) => {
         const cam = this.panTo;
@@ -644,6 +647,11 @@ export class Scene {
       if (!img) continue;
       const sx = p.sx ?? 1;
       c.save();
+      if (p.clip) {
+        c.beginPath();
+        c.rect(...p.clip);
+        c.clip();
+      }
       c.translate(p.x, p.y);
       c.scale(sx, 1);
       c.drawImage(img, a.box[0], a.box[1], a.box[2], a.box[3]);

@@ -1,9 +1,9 @@
 // Mel. The webcam stops at the belt, and so did he.
 // Feet are at (0, 0). About 195 units tall before scaling.
-import { INK, circ, mug, path } from "./kit";
+import { INK, circ, mug, path, text } from "./kit";
 
 export interface MelPose {
-  pose?: "phone" | "reach" | "up" | "sit";
+  pose?: "phone" | "call" | "reach" | "up" | "sit";
   /** 0..1 through the walk cycle. */
   walk?: number;
   /** Late for something. Both feet leave the floor now and then. */
@@ -15,6 +15,10 @@ export interface MelPose {
   worn?: boolean;
   /** Here to see somebody. */
   sticker?: boolean;
+  /** One hand behind him, on the back of somebody's coat. */
+  tow?: boolean;
+  /** INCIDENT COMMANDER. It doesn't stay on long. */
+  vest?: boolean;
 }
 
 /** His two speeds. A planted foot goes from `s` ahead of him to `s` behind,
@@ -24,7 +28,7 @@ export const GAITS = { walk: gait(27, 0.5, 12), trot: gait(31, 0.375, 8) };
 
 /** The frames the engine plays. Adding one here is all it takes. */
 export const MEL_FRAMES: Record<string, MelPose> = {
-  idle: {}, blink: { blink: true }, phone: { pose: "phone" }, reach: { pose: "reach" }, up: { pose: "up" }, sit: { pose: "sit", noShadow: true },
+  idle: {}, blink: { blink: true }, phone: { pose: "phone" }, call: { pose: "call" }, reach: { pose: "reach" }, up: { pose: "up" }, sit: { pose: "sit", noShadow: true },
   ...Object.fromEntries(Array.from({ length: GAITS.walk.frames }, (_, i) => ["walk" + i, { walk: i / GAITS.walk.frames }])),
   ...Object.fromEntries(Array.from({ length: GAITS.trot.frames }, (_, i) => ["trot" + i, { walk: i / GAITS.trot.frames, trot: true }])),
 };
@@ -88,9 +92,19 @@ function body(o: MelPose): string {
   }
   // VISITOR. Too small to read from here, which is how it's worked out so far.
   if(o.sticker)t+=`<g transform="translate(15.5,-87) rotate(-5)">`+path('M-8,-6.5 h16 v13 h-16z','#fff',{s:1.7})+path('M-8,-6.5 h16 v4.6 h-16z','#3f7fd0',{s:1.2})+path('M-4.8,1.4 h9.6 M-4.8,4 h6','none',{s:1.1,sc:'#57506e'})+'</g>';
-  t+=`<g transform="translate(-47,-64) rotate(-6)">${mug(4,4,'#ffd166',1.05,'<path d="M-2,-7 l1.6,-2 3,0 1.4,2 -3,4z" fill="#d8413a"/>')}</g>`;
+  // whoever puts it on is the one who did it
+  if(o.vest){
+    t+=path('M-19,-114 Q-13,-118 -8.5,-117 L1,-92 L10.5,-117 Q15,-118 20,-114 Q28,-106 27,-57 Q0,-49 -27,-57 Q-28,-106 -19,-114Z','#ff7a2a',{s:2.6})+`<path d="M15,-116 Q27,-107 25.7,-57.6 Q19,-55 13,-54.4 Q18,-84 15,-116" fill="#cf5517"/>`;
+    t+=path('M-15.4,-115 V-90 M16.4,-115 V-90 M-24.6,-61.5 Q0,-54 24.6,-61.5','none',{s:7})+path('M-15.4,-115.4 V-90 M16.4,-115.4 V-90 M-24,-61.4 Q0,-54 24,-61.4','none',{s:4,sc:'#fff3a8'});
+    t+=path('M-24.4,-90 Q0,-85 24.4,-90 L25,-70.6 Q0,-65 -25,-70.6Z','#fff6e6',{s:1.8})+text('INCIDENT',0,-79.4,6.6,INK,{align:'middle'})+text('COMMANDER',0,-71.4,5,INK,{align:'middle'});
+  }
+  const cup=mug(4,4,'#ffd166',1.05,'<path d="M-2,-7 l1.6,-2 3,0 1.4,2 -3,4z" fill="#d8413a"/>');
+  if(o.tow)t+=path('M-19,-108 Q-30,-108 -38,-100 L-50,-95 L-47,-84 L-33,-88 Q-24,-91 -13,-99',SL,{s:2.6})+path('M-48,-96 q-8,-2 -11,4 q-2,7 4,9 q7,1 10,-2z','#f2b58c',{s:2.2})+path('M-57,-92 h6 M-57.6,-88 h6','none',{s:1.3});
+  else{
+  t+=`<g transform="translate(-47,-64) rotate(-6)">${cup}</g>`;
   t+=path('M-20,-106 Q-34,-96 -35,-80 Q-31,-72 -23,-76 Q-21,-85 -14,-92',SL,{s:2.6});
   t+=path('M-34,-79 q-4,4 -3,9 q1,6 7,6 q8,0 8,-8 l-1,-5 q-6,3 -11,-2z','#f2b58c',{s:2.2})+path('M-37,-73 q4,1.5 7,0 M-36,-68.5 q4,1 6.5,-.5','none',{s:1.6});
+  }
   if(o.pose==='reach'){
   t+=path('M16,-109 Q30,-109 42,-99 L59,-93 L57,-82 L40,-85 Q26,-88 14,-93',SR,{s:2.6})+path('M58,-94 q10,-1 13,4 q2,6 -6,8 q-7,1 -9,-2','#f2b58c',{s:2.2});
   } else if(o.pose==='up'){
@@ -98,7 +112,14 @@ function body(o: MelPose): string {
   } else if(o.pose==='phone'){
   t+=path('M18,-107 Q33,-104 37,-118 L43,-133 Q37,-139 31,-135 L25,-120 Q20,-122 14,-112',SR,{s:2.6})+path('M31,-134 q-2,-10 5,-11 q9,0 8,10 q-6,5 -13,1','#f2b58c',{s:2.2});
   t+=`<g transform="rotate(14 42 -152)"><rect x="33" y="-166" width="15" height="25" rx="2.5" fill="#1d1530" stroke="${INK}" stroke-width="2"/><rect x="35" y="-163" width="11" height="18" fill="#ff5a4d"/><path d="M38,-157 l5,5 m0,-5 l-5,5" stroke="#fff" stroke-width="1.6"/></g>`;
-  } else t+=`<g transform="rotate(${w==null?0:(foot((w+.5)%1,tr).x/GAITS.walk.s*(tr?15:9)).toFixed(1)} 18 -107)">`+path('M18,-107 Q32,-100 34,-82 L33,-70 Q27,-66 22,-71 L22,-84',SR,{s:2.6})+path('M22,-72 q-1,10 6,10 q7,0 6,-10','#f2b58c',{s:2.2})+`</g>`;
+  } else if(o.pose==='call'){
+  // the one on the desk. it's got a cord, so it can't get lost
+  const cord='M33,-127 q-5,4 1,6 q7,1 2,5 q-6,3 1,5 q7,1 3,4 q-4,4 3,4 q5,0 8,2';
+  t+=path(cord,'none',{s:4.4})+path(cord,'none',{s:1.9,sc:'#f3dfb8'});
+  t+=path('M18,-107 Q33,-104 38,-118 L44,-132 Q38,-138 32,-134 L26,-120 Q21,-122 14,-112',SR,{s:2.6});
+  t+=`<g transform="translate(33,-144) rotate(9)">`+path('M-5,-17 q-1,-5 4,-5 h5 q5,0 5,5 V15 q0,5 -5,5 h-5 q-5,0 -4,-5 l2,-5 V-12Z','#ecdcb6',{s:2.4})+path('M-6,-18 h5 v9 h-5 q-2,-4 0,-9 M-6,16 h5 v-9 h-5 q-2,4 0,9','#c9b288',{s:2})+'</g>';
+  t+=path('M31,-133 q-2,-12 6,-12 q10,0 9,11 q-7,5 -15,1','#f2b58c',{s:2.2})+path('M34,-141 h8 M33.6,-137 h8.4','none',{s:1.3});
+  } else t+=`<g transform="rotate(${w==null?0:(foot((w+.5)%1,tr).x/GAITS.walk.s*(tr?15:9)).toFixed(1)} 18 -107)">`+path('M18,-107 Q32,-100 34,-82 L33,-70 Q27,-66 22,-71 L22,-84',SR,{s:2.6})+(o.tow?`<g transform="translate(47,-61) scale(-1,1) rotate(6)">${cup}</g>`:'')+path('M22,-72 q-1,10 6,10 q7,0 6,-10','#f2b58c',{s:2.2})+`</g>`;
   // head
   t+=`<g class="head">`;
   t+=path('M-21,-150 Q-23,-172 0,-173 Q23,-172 21,-150 Q21,-126 2,-119 Q-18,-122 -21,-150',skin,{s:2.8});

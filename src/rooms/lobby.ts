@@ -1,13 +1,13 @@
 // The lobby. The script. The drawing is in lobby.art.ts, and the people who
 // walk around in it are in walkers.ts.
-import type { Actor, Choice, Entry, Room, Stage, Step } from "../types";
+import type { Actor, Box, Choice, Entry, Room, Stage, Step } from "../types";
 import { GONE } from "../types";
 import { INK, at, circ, path, rect, text } from "../art/kit";
 import { onAir } from "../art/cast";
 import { loretta } from "../art/staff";
-import { buzzing, draw, fore, light, podium } from "./lobby.art";
+import { buzzing, draw, fore, light, peeking, podium } from "./lobby.art";
 import { SIGN, SIGN_BOX, ACROSS, THUMBS, aWordATime, hangSign, takeSign, wearVest } from "./hq";
-import { MARK, PODIUM, Trip, caught, cue, door, lap, marks, onMarks, reset, roundabout, spinMel } from "./walkers";
+import { MARK, PODIUM, Trip, caught, cue, door, lap, marks, onMarks, reset, roundabout, slack, spinMel } from "./walkers";
 
 const REVOLVING = { x: 240, y: 272 };
 /** Where Gail stands to reach the socket. */
@@ -22,7 +22,12 @@ const insideOut = (sky: boolean) => glass(
   (sky ? rect(0, 0, 80, 60, "#8fd0ea", { s: 0 }) + rect(0, 44, 80, 16, "#d8c9a8", { s: 0 }) + circ(22, 18, 8, "#fff", { s: 0 }) + circ(32, 15, 9, "#fff", { s: 0 }) + circ(42, 19, 7, "#fff", { s: 0 })
     : rect(0, 0, 80, 60, "#7a6fa8", { s: 0 }) + rect(0, 44, 80, 16, "#a89fc8", { s: 0 }) + rect(8, 30, 34, 14, "#3b3169", { s: 1.6 }) + circ(60, 16, 8, "#fffaf0", { s: 1.6 }) + path("M60,16 v-5 M60,16 h-4", "none", { s: 1.6 })) +
   path("M8,0 V60 M72,0 V60", "none", { s: 6, sc: "#c98a2c" }));
-const SCREENS: Record<string, string> = { a: onAir(), b: onAir({ talk: true }), c: onAir({ blink: true }), soon: standby, in: insideOut(false), out: insideOut(true) };
+const SCREENS: Record<string, string> = {
+  a: onAir(), b: onAir({ talk: true }), c: onAir({ blink: true }), soon: standby, in: insideOut(false), out: insideOut(true),
+  // And friend.
+  a2: onAir({ guest: {} }), b2: onAir({ talk: true, guest: {} }), c2: onAir({ blink: true, guest: {} }),
+  a3: onAir({ guest: { worn: true } }), b3: onAir({ talk: true, guest: { worn: true } }), c3: onAir({ blink: true, guest: { worn: true } }),
+};
 const screen = (id: string, x: number, y: number, w: number, h: number): Actor => ({
   id, box: [0, 0, w, h],
   frames: Object.fromEntries(Object.entries(SCREENS).map(([k, v]) => [k, `<g transform="scale(${w / 80},${h / 60})">${v}</g>`])),
@@ -30,7 +35,8 @@ const screen = (id: string, x: number, y: number, w: number, h: number): Actor =
     // She's filming him, and he's on the other side of the door from her.
     if (s.view.looped) return { frame: s.still || Math.floor(lap(t) * 2) ? "in" : "out", x, y };
     if (marks.dark) return { frame: "soon", x, y };
-    return { frame: s.still ? "a" : t % 3700 > 3560 ? "c" : Math.floor(t / 140) % 5 < 2 ? "b" : "a", x, y };
+    const shot = s.mel.x > 1215 && s.mel.x < 1300 ? (s.view.worn ? "3" : "2") : "";
+    return { frame: (s.still ? "a" : t % 3700 > 3560 ? "c" : Math.floor(t / 140) % 5 < 2 ? "b" : "a") + shot, x, y };
   },
 });
 
@@ -72,7 +78,7 @@ async function amble(s: Stage, x: number): Promise<void> {
 
 /** Out of her way, looking like a man who was already standing there. */
 async function aside(s: Stage): Promise<void> {
-  await s.walkMel(650, 312);
+  await s.walkMel(712, 312);
   s.flipMel(true);
 }
 
@@ -100,6 +106,9 @@ async function toLift(s: Stage, quick: boolean): Promise<void> {
   await Promise.all([plug, run]);
 }
 
+/** The doorway at the top of the stairs: where the wall stops, and where he starts. */
+const LANDING: Box = [900, 84, 110, 88];
+
 /** Up to see his team. It's an accident. */
 async function toStairs(s: Stage, quick: boolean): Promise<void> {
   const t = cut(s, quick), b = t.who.brayden;
@@ -108,7 +117,9 @@ async function toStairs(s: Stage, quick: boolean): Promise<void> {
   const light = cue(), plug = t.plugIn(SOCKET, light.up);
   s.follow(() => Math.max(985, b.x - 40));
   await t.walk("brayden", 896, 266);
-  await t.walk("brayden", 978, 168);
+  await t.walk("brayden", 972, 166, t.pace * 0.55, 0.42);
+  b.clip = LANDING;
+  await t.walk("brayden", 1032, 118, t.pace * 0.45);
   b.gone = true;
   await s.wait(quick ? 150 : 400);
   t.window = true;
@@ -124,7 +135,9 @@ async function toStairs(s: Stage, quick: boolean): Promise<void> {
   await Promise.all([plug, run]);
   t.window = false;
   b.gone = false;
-  await t.walk("brayden", 896, 266, t.pace * 1.5);
+  await t.walk("brayden", 972, 166, t.pace * 0.6);
+  b.clip = null;
+  await t.walk("brayden", 896, 266, t.pace * 0.7, 1);
 }
 
 /** Nothing to go to. So he doesn't. */
@@ -140,9 +153,12 @@ async function parrot(s: Stage, quick: boolean): Promise<void> {
     await t.say("gail", "Sir?");
   } else void s.pan(1290, 400);
   const light = cue(), plug = t.plugIn(SOCKET, light.up);
-  await s.walkMel(1258, 312);
-  s.pose("reach", 1600);
-  await s.wait(quick ? 500 : 900);
+  await s.walkMel(1280, 312);
+  for (let i = 0; i < 2; i++) {
+    s.pose("up", 300);
+    await s.wait(450);
+  }
+  s.pose("up", 1600);
   if (!quick) await s.say("You wave a hand in front of him. It's like somebody put a cloth over the cage.");
   light.go();
   await plug;
@@ -164,7 +180,7 @@ async function toTruck(s: Stage, quick: boolean): Promise<void> {
   s.sfx("whoosh");
   b.outside = true;
   b.scale = 0.84;
-  await t.walk("brayden", 318, 262);
+  await t.walk("brayden", 360, 262);
   b.left = false;
   b.pose = "open";
   if (!quick) {
@@ -187,7 +203,7 @@ async function toTruck(s: Stage, quick: boolean): Promise<void> {
   b.left = false;
   b.pose = "open";
   if (!quick) await s.wait(500);
-  void s.walkMel(1392, 306);
+  void s.walkMel(1404, 306);
   // He walks, and she walks backwards. She's done the marathon like that.
   const her = t.walk("gail", 1164, MARK.y, t.pace * 1.5);
   g.left = true;
@@ -197,7 +213,7 @@ async function toTruck(s: Stage, quick: boolean): Promise<void> {
   g.left = false;
   await him;
   s.flipMel(true);
-  s.pose("reach", 4000);
+  s.pose("up", 4000);
   if (!quick) {
     b.pose = "open";
     await s.pan(1290, 250);
@@ -234,6 +250,7 @@ async function toDoor(s: Stage): Promise<void> {
   await t.walk("gail", REVOLVING.x + 62, 292);
   if (s.still) {
     g.gone = true;
+    s.set("tied", true);
     return;
   }
   for (;;) {
@@ -249,6 +266,7 @@ async function toDoor(s: Stage): Promise<void> {
   }
   door.in.gail = 0.5;
   g.gone = true;
+  s.set("tied", true);
   s.sfx("whoosh");
   // Let them have a couple of laps.
   await s.wait(5600);
@@ -311,7 +329,7 @@ const unplug: Entry[] = [
     ] }] }, { scene: "toDesk" },
   ] },
   { do: [
-    ...pull, { scene: "around" }, plugged, { set: "looped" }, { ticket: "loop" }, { scene: "watch" },
+    ...pull, { scene: "around" }, plugged, { set: "looped" }, { clear: "tied" }, { ticket: "loop" }, { scene: "watch" },
     "He's trying to get in to the light. She's trying to get in to him. You wait for them to meet in the middle.",
     "There isn't one.",
   ] },
@@ -483,7 +501,7 @@ const lobby: Room = {
   start: { x: 118, y: 312 },
   music: [{ if: "looped", play: "carousel" }, { play: "lobby" }],
   view: {
-    brake: "brake_on", tape: "trip_lift", tape2: "trip_up", loose: "unplugged", looped: "looped", dark: "wall_dark", calm: "alarm_off", up: "banner_up", open: "basement_open",
+    brake: "brake_on", tape: "trip_lift", tape2: "trip_up", loose: "unplugged", looped: "looped", tied: { any: ["tied", "looped"] }, peek: ["dennis_met", "!alarm_off"], prised: "prised", dark: "wall_dark", calm: "alarm_off", up: "banner_up", open: "basement_open",
     worn: "worn", sticker: "sticker_on", signGone: "sign_taken", signSwing: "sign_swing", fewer: "coffee_taken", turned: "beach_told", fed: "ficus_fed", lit: "bulb_on",
   },
   ways: { in: "basement", out: "swing", up: "stairs", down: "basement", left: "swing", right: "basement", back: "swing" },
@@ -502,7 +520,13 @@ const lobby: Room = {
       { scene: "comeBack" },
     ] },
   ],
+  fx: (c, _t, v) => {
+    if (!v.tied && !v.loose) slack(c, trip && !trip.who.gail.gone ? trip.who.gail.x : MARK.gail);
+  },
   actors: [
+    // Accounts. As much of him as there's room for.
+    { id: "elevator", box: [-20, -14, 40, 34], frames: { on: peeking(), blink: peeking({ blink: true }), hand: peeking({ hand: true }) },
+      play: (t, s) => (s.view.peek ? { frame: s.view.prised ? "hand" : !s.still && t % 3900 > 3740 ? "blink" : "on", x: 1107, y: 172, clip: s.view.prised ? [1080, 120, 44, 80] : [1103.6, 120, 6.8, 64] } : { frame: "on", x: GONE, y: 0 }) },
     screen("tv", 502, 180, 44, 32),
     screen("monitor", 1394, 152, 38, 28),
     { id: "loretta", box: [-50, -84, 100, 130], frames: {
@@ -626,7 +650,7 @@ const lobby: Room = {
       lick: [{ do: [["loretta", "I just wiped that."], "You say sorry. She wipes it again."] }],
     },
     tv: {
-      name: "little television", also: ["tv", "television", "screen", "rabbit ears"], stand: 560, hand: "Adjust",
+      name: "little television", also: ["tv", "television", "screen", "rabbit ears"], stand: 470, hand: "Adjust",
       look: [
         { if: "looped", loop: ["Lobby, sky, lobby, sky. It's the best thing that's been on all morning.", "Loretta's watching it. She's stopped doing the crossword.", [["brayden", "We've turned a corner. And"], "He goes around.", ["brayden", "we've turned another corner."]]] },
         { seq: [
@@ -774,12 +798,13 @@ const lobby: Room = {
       use: [
         { if: "alarm_off", do: [["dennis", "Occupied."]] },
         { seq: [
-          [{ set: "dennis_met" }, "You get your fingers in the gap and pull. The doors open a foot. A hand comes out, finds the edge, and pulls them shut.", ["dennis", "They're stuck!"]],
+          [{ set: "dennis_met" }, { set: "prised" }, "You get your fingers in the gap and pull. The doors open a foot. A hand comes out, finds the edge, and pulls them shut.", { clear: "prised" }, { sfx: "clunk" }, ["dennis", "They're stuck!"]],
           [
+            { set: "prised" },
             "You get them open again. You can see the bottom of the elevator, up there, and the shaft, down there. Down there's the basement.",
             { ask: [
               { say: "Climb down.", do: [{ scene: "shaft" }, { die: "shaft" }] },
-              { say: "Let go.", do: ["You let go.", ["dennis", "Good. They stick."]] },
+              { say: "Let go.", do: [{ clear: "prised" }, { sfx: "clunk" }, "You let go.", ["dennis", "Good. They stick."]] },
             ] },
           ],
         ] },
@@ -965,7 +990,12 @@ const lobby: Room = {
     },
     truck: (s) => toTruck(s, false),
     truckAgain: (s) => toTruck(s, true),
-    truckHome: (s) => home(s, false),
+    async truckHome(s) {
+      await home(s, false);
+      await s.walkMel(1384, 306);
+      s.flipMel(false);
+      s.pose("up", 1400);
+    },
     homeAgain: (s) => home(s, true),
     around: toDoor,
     toStairs: (s) => amble(s, 1000),
@@ -977,8 +1007,9 @@ const lobby: Room = {
     },
     /** Onto the top step, where the string is. */
     async inDoor(s) {
-      await s.walkMel(1372, 302);
-      s.pose("reach", 600);
+      await s.walkMel(1374, 302);
+      s.flipMel(true);
+      s.pose("up", 600);
       await s.wait(260);
     },
     async down(s) {
@@ -1009,12 +1040,12 @@ const lobby: Room = {
     caught: (s) => caught(s, REVOLVING.x),
     vest: wearVest,
     async shaft(s) {
-      const him = await s.art(at(0, 0, s.mel("reach"), 0.92), [-80, -208, 160, 224]);
+      const him = await s.art(at(0, 0, s.mel(), 0.92), [-80, -208, 160, 224]);
       await s.walkMel(1107, 302);
       s.hideMel(true);
       s.under((c, ms) => {
         // The doors, open. Then him, and then not him.
-        const open = Math.min(1, ms / 260) * 34, drop = Math.max(0, ms - 900);
+        const open = 14 + Math.min(1, ms / 260) * 20, drop = Math.max(0, ms - 900);
         c.save();
         c.beginPath();
         c.rect(1107 - open, 116, open * 2, 148);
@@ -1023,7 +1054,8 @@ const lobby: Room = {
         c.fillRect(1060, 110, 100, 160);
         c.fillStyle = "#57506e";
         c.fillRect(1060, 110, 100, 18);
-        c.drawImage(him, 1107 - 80, 262 - 208 + (drop / 1000) ** 2 * 900, 160, 224);
+        // It's a low door, and he's a step back from it.
+        c.drawImage(him, 1107 - 62, 262 - 162 + (drop / 1000) ** 2 * 900, 125, 175);
         c.restore();
       });
       s.sfx("clunk");
@@ -1037,7 +1069,7 @@ const lobby: Room = {
     async air(s) {
       const him = await s.art(at(0, 0, s.mel(), 1), [-80, -208, 160, 224]);
       const set = await s.art(
-        rect(-118, -92, 236, 178, "#4b4566", { s: 5, x: 'rx="14"' }) + rect(-104, -80, 208, 148, "#3c6fb8", { s: 3 }) + path("M-104,-40h208M-104,0h208", "none", { s: 10, sc: "#5f90d4" }), [-130, -110, 260, 220]);
+        rect(-118, -92, 236, 178, "#4b4566", { s: 5, x: 'rx="14"' }) + rect(-104, -80, 208, 148, "#3c6fb8", { s: 3 }) + path("M-98,-40h196M-98,0h196", "none", { s: 10, sc: "#5f90d4" }), [-130, -110, 260, 220]);
       const bar = await s.art(rect(-104, 36, 208, 32, "#b3202c", { s: 3 }) + rect(-104, 36, 40, 32, "#ffd166", { s: 3 }) + text("6", -84, 61, 26, INK, { align: "middle" }) + text("LIVE: PANTS", 20, 59, 21, "#fff", { align: "middle" }), [-130, -110, 260, 220]);
       s.sfx("thud");
       await s.wait(200);

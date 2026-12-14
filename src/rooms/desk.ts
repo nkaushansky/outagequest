@@ -1,5 +1,5 @@
 // The help desk. The script. The drawing is in desk.art.ts.
-import type { Choice, Doc, Entry, Room, Step } from "../types";
+import type { Box, Choice, Doc, Entry, Room, Stage, Step } from "../types";
 import { at } from "../art/kit";
 import { noreen } from "../art/staff";
 import { draw, fore, light } from "./desk.art";
@@ -25,6 +25,7 @@ const fixed: Step[] = [
   { clear: "calling" }, { set: "is_it" }, { ticket: "heater" },
   "She turns around to tell somebody. That's you.",
   ["noreen", "...You're shorter."],
+  { clear: "offhook" }, { pose: "", ms: 0 }, { sfx: "clunk" },
   ["noreen", "Your mail's been piling up."],
 ];
 const diagnose = (left: ("ticket" | "plug")[]): Step => ({ ask: [
@@ -34,13 +35,16 @@ const diagnose = (left: ("ticket" | "plug")[]): Step => ({ ask: [
   })),
   { say: "Have you tried turning it off and on again?", do: [["noreen", "Have I... hang on."], ...fixed] },
 ] });
-const hangUp: Step[] = [{ clear: "calling" }, { sfx: "clunk" }];
+/** For as long as it takes. He puts it down when he moves, or when somebody says so. */
+const pickUp: Step[] = [{ set: "offhook" }, { pose: "call", ms: 1e7 }];
+const hangUp: Step[] = [{ clear: "calling" }, { clear: "offhook" }, { pose: "", ms: 0 }, { sfx: "clunk" }];
 const callHer: Entry[] = [
   { if: "is_it", seq: [
-    ["You pick it up and say hello.", ["noreen", "I'm right here, you know."], "You both agree it was better on the phone."],
-    [["noreen", "Still right here."]],
+    [...pickUp, "You pick it up and say hello.", ["noreen", "I'm right here, you know."], { clear: "offhook" }, { pose: "", ms: 0 }, { sfx: "clunk" }, "You both agree it was better on the phone."],
+    [...pickUp, ["noreen", "Still right here."], { pose: "", ms: 0 }, { clear: "offhook" }],
   ] },
   { do: [
+    ...pickUp,
     { check: [{ seq: [
       "It's as dead as every other phone in the building. You pick it up anyway, and say hello. It's just what you do when you see a phone.",
       "You pick up the dead phone, and say hello into it.",
@@ -88,6 +92,18 @@ const topics: Choice[] = [
   { say: "How many of you are there?", do: [["noreen", "Just me. There were eleven. They automated ten."], "You look at the ten empty cubicles.", ["noreen", "It's down at the moment."]] },
 ];
 
+const SEATED: Box = [-60, -190, 120, 200];
+/** In the visitor's chair, for a line, and then up again. */
+async function rest(s: Stage, line: string): Promise<void> {
+  const him = await s.art(at(0, 0, s.mel("sit"), 0.92), SEATED);
+  s.hideMel(true);
+  s.under((c) => c.drawImage(him, 704 - 60, 292 - 190, 120, 200));
+  s.sfx("thud");
+  await s.say(line);
+  s.under(null);
+  s.hideMel(false);
+}
+
 const desk: Room = {
   id: "helpdesk",
   name: "The help desk",
@@ -95,7 +111,7 @@ const desk: Room = {
   floor: { x0: 60, x1: 740, y0: 304, y1: 326 },
   start: { x: 104, y: 312 },
   music: [{ if: "heater_on", play: "warm" }, { play: "upstairs" }],
-  view: { warm: "heater_on", next: "next", noEnvelope: "env_taken", calling: "calling", offHook: "calling", turned: "is_it", worn: "worn", sticker: "sticker_on" },
+  view: { warm: "heater_on", next: "next", noEnvelope: "env_taken", calling: "calling", offHook: "offhook", turned: "is_it", worn: "worn", sticker: "sticker_on" },
   ways: { out: "door", back: "door", left: "door" },
   survey: [{ if: "next", say: "The help desk. It's warm, there are two of you, and there's a one on the board." }, { if: "heater_on", say: "The help desk. It's warm, and there are two of you." }, "The help desk. There's one person, two desks, and a lot of room for growth."],
   enter: [
@@ -110,7 +126,7 @@ const desk: Room = {
       frames: Object.fromEntries((["", "phone", "turn"] as const).flatMap((how) => [false, true].flatMap((oneCoat) => (["", "talk", "blink"] as const).map((face) =>
         [how + (oneCoat ? "warm" : "") + face, noreen({ oneCoat, talk: face === "talk", blink: face === "blink", phone: how === "phone", up: how === "phone", turn: how === "turn" })])))),
       play: (t, s) => {
-        const how = s.view.calling ? "phone" : s.view.turned ? "turn" : "", shiver = s.view.warm || s.still || t % 2900 > 420 ? 0 : Math.sin(t / 18) * 1.1;
+        const how = s.view.calling ? "phone" : s.view.turned && s.mel.x > 310 ? "turn" : "", shiver = s.view.warm || s.still || t % 2900 > 420 ? 0 : Math.sin(t / 18) * 1.1;
         const face = s.talking && Math.floor(t / 130) % 2 ? "talk" : t % 4200 > 4050 ? "blink" : "";
         return { frame: how + (s.view.warm ? "warm" : "") + face, x: 310 + shiver, y: 178 };
       } },
@@ -188,6 +204,13 @@ const desk: Room = {
       },
       lick: [{ do: [["noreen", "Is that a TICKET? Please don't let that be a ticket."]] }],
     },
+    hdesk: {
+      name: "Noreen's desk", also: ["her desk", "noreens desk", "monitor", "pencils", "pencil pot", "computer"], stand: 416, hand: "Lean on",
+      look: "Noreen's desk. The pencils are sharp, and the monitor's off. She's got it turned away from the door, in case it comes back on with bad news.",
+      use: [{ if: "is_it", do: [["noreen", "You've got one of your own, you know."], "You do know. You keep checking."] }, { do: [["noreen", "That side's for staff."], "You go back around to the other side. It's also for staff. It's for you."] }],
+      talk: "You say good morning to the monitor. It's still asleep. It's got the right idea.",
+      lick: "Veneer, hand cream, and nine years of other people's problems.",
+    },
     hphone: {
       name: "Noreen's phone", also: ["noreens phone", "her phone"], stand: 414, hand: "Pick up",
       look: "Her phone. It's dead, and very clean. One button's worn down to nothing. She's got a hand near it, in case.",
@@ -224,7 +247,7 @@ const desk: Room = {
         { if: "is_it", say: "It's your desk. You've had it for nine years. It's nicer than the one you've got." },
         "The nameplate says IT. There's a blotter, a lamp, and not one thing out of place. It's been nine years, and it's ready when you are.",
       ],
-      use: [{ if: "is_it", say: "You sit down. The plastic squeaks. You've got a desk. You get up before you get used to it." }, { do: [["noreen", "That's IT's."], "You say you know. You stand next to it for a bit."] }],
+      use: [{ if: "is_it", do: [{ scene: "mydesk" }] }, { do: [["noreen", "That's IT's."], "You say you know. You stand next to it for a bit."] }],
       talk: "You say sorry to the desk. You'd have come in, if you'd known it was expecting somebody.",
       lick: "Lemon. Somebody's been dusting it every week.",
     },
@@ -263,7 +286,7 @@ const desk: Room = {
           ["noreen", "You didn't say so. So, thank you."],
           "You've been Walt's backup for six years. You like to think you've done a good job.",
           { scene: "seeBoard" }, { set: "next" }, { sfx: "clunk" },
-          "She gets up, wipes the zero off the board, and puts up a one. Then she flips the sign. NOW SERVING 000417.",
+          "She leans back, wipes the zero off the board, and puts up a one. Then she flips the sign. NOW SERVING 000417.",
           ["noreen", "There. That zero was bothering me."],
           { scene: "comeBack" },
         ] },
@@ -289,10 +312,10 @@ const desk: Room = {
       name: "visitor's chair", also: ["chair", "waiting chair", "waiting to see it", "seat"], stand: 640, hand: "Sit in",
       look: "One chair, under a sign that says WAITING TO SEE IT. The seat's like new. You've never come, so it's never been anybody's turn.",
       use: [
-        { if: "is_it", say: "You sit down to wait for IT. IT's already here. It's the shortest wait of your career." },
+        { if: "is_it", do: [{ scene: "short" }] },
         { if: "died:noshow", say: "You look at the chair. You know how this goes. He doesn't turn up." },
         { seq: [
-          "You sit down and wait to see IT. It's a nice chair. After a few minutes, you remember who you're waiting for.",
+          [{ scene: "wait" }],
           [{ scene: "sit" }, { die: "noshow" }],
         ] },
       ],
@@ -318,10 +341,32 @@ const desk: Room = {
     vest: wearVest,
     seeBoard: (s) => s.pan(200, 800),
     comeBack: (s) => s.pan(s.melAt().x, 700),
-    async sit(s) {
-      const him = await s.art(at(0, 0, s.mel("sit"), 0.92), [-60, -190, 120, 200]);
+    wait: (s) => rest(s, "You sit down and wait to see IT. It's a nice chair. After a few minutes, you remember who you're waiting for."),
+    short: (s) => rest(s, "You sit down to wait for IT. IT's already here. It's the shortest wait of your career."),
+    async mydesk(s) {
+      const him = await s.art(at(0, 0, s.mel("sit"), 0.92), SEATED);
+      await s.fade(true);
       s.hideMel(true);
-      s.over((c) => c.drawImage(him, 704 - 60, 292 - 190, 120, 200));
+      s.under((c) => {
+        // He's behind the desk, and the phone, and the first two birthday cards.
+        c.save();
+        c.beginPath();
+        for (const [x, w, y] of [[440, 47, 219], [487, 35, 201], [522, 6, 219], [528, 22, 190]] as const) c.rect(x, 40, w, y - 40);
+        c.clip();
+        c.drawImage(him, 506 - 60, 283 - 190, 120, 200);
+        c.restore();
+      });
+      await s.fade(false);
+      await s.say("You sit down. The plastic squeaks. You've got a desk. You get up before you get used to it.");
+      await s.fade(true);
+      s.under(null);
+      s.hideMel(false);
+      await s.fade(false);
+    },
+    async sit(s) {
+      const him = await s.art(at(0, 0, s.mel("sit"), 0.92), SEATED);
+      s.hideMel(true);
+      s.under((c) => c.drawImage(him, 704 - 60, 292 - 190, 120, 200));
       s.sfx("thud");
       await s.say("You sit down and wait to see IT.");
       for (const line of ["It gets to be ten.", "It gets to be lunch.", "The lamp's still on."]) {

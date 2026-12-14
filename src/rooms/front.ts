@@ -312,7 +312,7 @@ const front: Room = {
       lick: "Merle rolls the window up, slowly, and keeps looking at you while he does it.",
     },
     dog: {
-      name: "dog", also: ["puppy", "merles dog", "good dog"], stand: 632, hand: "Pet",
+      name: "dog", also: ["puppy", "merles dog", "good dog"], stand: 452, hand: "Pet",
       look: [
         { if: "dog_tagged", say: "The dog's name is Visitor. It's having a very big day." },
         "The dog's watching the line. It could have all forty of them petting it in about four seconds.",

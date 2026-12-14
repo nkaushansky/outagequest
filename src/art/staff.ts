@@ -209,10 +209,9 @@ export function noreen(o: { talk?: boolean; blink?: boolean; phone?: boolean; up
   const hand = (x: number, yy: number, rr: number) => at(x, yy, path("M3,-6 h6 q3,0 3,2 q2,.6 1.4,2.4 q1.6,1.4 0,3 q.4,2.4 -2,2.6 q-.4,2 -3,2 h-5.4z", C[0], { s: 2 }) + lines("M7,-2.2 h5.6 M7,1.2 h5.6", 1.2) + path("M-6,-6.4 Q0,-8.4 5,-6.4 V6.4 Q0,8.4 -6,6.4 Q-8,0 -6,-6.4", glove, { s: 2 }) + lines("M2.4,-6.6 v13.2", 1.4, "#5f6a94"), 1, rr);
   const S = out ? moss : plum;
   if (o.phone) {
-    const cord = "M6,-9 q-9,4 -2,7 q9,1 3,5 q-9,1 -3,6 q9,1 4,6 q-9,1 -3,6 q9,1 4,6 q-9,1 -3,6 q8,1 4,5 V42.6";
-    t += lines(cord, 4.6) + lines(cord, 2, "#f3dfb8");
+    const cord = "M8,-13 q-9,5 -1,8 q9,1 2,6 q-8,3 0,7 q9,1 3,6 q-6,4 2,7 q9,1 6,6 q-2,6 6,6 q7,-3 9,2 q2,5 8,5 V43";
     t += hand(-13, 36, 184) + at(0, -r, at(17, -33, path("M-5,-17 q-1,-5 4,-5 h5 q5,0 5,5 V15 q0,5 -5,5 h-5 q-5,0 -4,-5 l2,-5 V-12Z", "#ecdcb6", { s: 2.4 }) + path("M-6,-18 h5 v9 h-5 q-2,-4 0,-9 M-6,16 h5 v-9 h-5 q-2,4 0,9", "#c9b288", { s: 2 }), 1, 16) + hand(23, -25, 190)) +
-      path(`M48.6,30 Q50,44 38,43.4 Q29,42 27,30 L17.6,${-13 - r} Q23,${-19 - r} 31.6,${-17 - r} L44,12 Q48.6,22 48.6,30Z`, S, { s: 2.6 });
+      path(`M48.6,30 Q50,44 38,43.4 Q29,42 27,30 L17.6,${-13 - r} Q23,${-19 - r} 31.6,${-17 - r} L44,12 Q48.6,22 48.6,30Z`, S, { s: 2.6 }) + lines(cord, 4.6) + lines(cord, 2, "#f3dfb8");
   } else t += hand(-14, 34, 180) + hand(-7, 36, 176) + path(`M${out ? 48.8 : 40.6},21 Q${out ? "51,44 40,44" : "43,44 33,44"} H1 V29 H27 Q32,27 32.6,17`, S, { s: 2.4 });
   return m ? `<g transform="scale(-1,1)">${t}</g>` : t;
 }
@@ -244,7 +243,7 @@ const secondHead = (o: { talk?: boolean; blink?: boolean; dx?: number }) => {
   return head({ c: OLIVE, w: 20, jaw: 13, dx, eyes: "lid", look: [1.8, 0.8], blink: o.blink, brow: TASH, brows: "M-16,-47.6 q7,-4 13,.6 M4,-47 q6,-4.6 13,-.4", nose: "big", mouth: "",
     // Three hairs. Each of them has been briefed.
     hair: path("M-19,-35 Q-26,-40 -24,-50 Q-23,-56 -19,-57 Q-17,-48 -19,-35", TASH, { s: 2.4 }) + path("M19,-38 Q25,-41 24,-50 Q23,-56 19,-57 Q18,-48 19,-38", TASH, { s: 2.4 }) + lines("M-20,-50 Q-12,-63 14,-62 M-19.6,-48 Q-9,-57 13,-57.4", 2.1, TASH) + lines(top, 5.6) + lines(top, 2.8, TASH),
-    over: at(dx, 0, (o.talk ? path("M-5,-17 h14 q-1,7 -7,7 q-6,0 -7,-7z", "#5a1a22", { s: 2.2 }) : "") + path("M-13,-17 Q-11,-28 1,-27 Q4,-28 7,-27 Q17,-27 18,-16.6 Q10,-13 2.6,-17 Q-5,-13 -13,-17", TASH, { s: 2.3 }) + lines("M-7,-21 l-2,4 M0,-23 l-1,4 M8,-23 l1,4 M13,-20 l1.6,3", 1.3, "#8a6a55")) });
+    over: at(dx, 0, (o.talk ? path("M-5,-17 h14 q-1,7 -7,7 q-6,0 -7,-7z", "#5a1a22", { s: 2.2 }) : "") + at(0, o.talk ? -2 : 0, path("M-13,-17 Q-11,-28 1,-27 Q4,-28 7,-27 Q17,-27 18,-16.6 Q10,-13 2.6,-17 Q-5,-13 -13,-17", TASH, { s: 2.3 }) + lines("M-7,-21 l-2,4 M0,-23 l-1,4 M8,-23 l1,4 M13,-20 l1.6,3", 1.3, "#8a6a55"))) });
 };
 /** It's egg salad. It's always egg salad. */
 const lunch = (x: number, y: number) => at(x, y, path("M-12,-8 L-13,24 H13 L12,-8Z", "#c99a62", { s: 2.4 }) + flat("M3,-7 L5,23 H12 L11,-7Z", "#a0764a") + lines("M-6,0 l2,9 l-3,9 M-11,22 l4,-5", 1.5, "#a0764a") + path("M-13,-14 H13 V-6 H-13Z", "#dfb47e", { s: 2.2 }));
@@ -266,22 +265,24 @@ const shortArm = (a: XY, e: XY, b: XY, skin: string, cloth: string, w = 10) => a
 const pens = (x: number, y: number) => lines(`M${x - 2},${y} v-5 M${x + 2},${y} v-6`, 2.6) + lines(`M${x - 2},${y} v-4 M${x + 2},${y} v-5`, 1.2, "#7fc4d8") + path(`M${x - 5},${y - 2} h10 v8 q-5,3 -10,0z`, "#fff6d8", { s: 1.5 });
 const shoes = { brown: ["#a5673f", "#7a4636"], black: ["#3a3152", "#241c38"], plum: ["#8a3f5c", "#642a42"], yellow: ["#ffd166", "#d99a2b"], white: ["#f4f8fc", "#c3cde0"], coral: ["#ee6a55", "#b8483a"], teal: ["#37a597", "#23776d"] } as const;
 
-const LINE: Who[] = [
+/** What the face is up to. */
+interface Mood { talk?: boolean; blink?: boolean }
+const LINE = (o: Mood = {}): Who[] => [
   // The second. He was here first.
   { leg: 59, body: 55, w: 26, c: OLIVE, top: ["#f6e7b4", "#d6bd82"], pants: ["#6d6490", "#4f4770"], shoe: shoes.brown,
-    front: neck(OLIVE) + tie("#a3453f", "#8a3530") + collar("#fff6d8", "#e6d097") + pens(15, 25), head: secondHead({ dx: 4 }),
+    front: neck(OLIVE) + tie("#a3453f", "#8a3530") + collar("#fff6d8", "#e6d097") + pens(15, 25), head: secondHead({ dx: 4, ...o }),
     arms: shortArm([20, 11], [31, 40], [22, 32], OLIVE[1], "#d6bd82") + lunch(7, 22) + fist(19, 32, 190, OLIVE[1]) + fist(-4, 33, -8, OLIVE[0]) + shortArm([-20, 11], [-28, 38], [-9, 34], OLIVE[0], "#f6e7b4") },
   // Cycled in. Kept the helmet on, because it shouldn't be long.
   { leg: 67, body: 57, w: 24, c: DEEP, top: ["#37a597", "#23776d"], pants: ["#4a4570", "#332e54"], shoe: shoes.yellow, ankle: path("M-10,-3 h20 v5 h-20z", "#ffd166", { s: 1.8 }),
     back: path("M-20,4 Q-42,4 -40,28 V46 Q-39,54 -20,52Z", "#f08a3a", { s: 2.6 }),
     front: neck(DEEP) + path("M-10,-3 Q0,12 10,-3 L12,4 Q0,18 -12,4Z", "#2f8f83", { s: 2 }) + lines("M0,12 V60", 2) + badge(5, 34) + lines("M-14,3 L-13,30 M15,3 L15,30", 8) + lines("M-14,4 L-13,30 M15,4 L15,30", 3.6, "#f08a3a"),
-    head: head({ c: DEEP, w: 19, jaw: 10, dx: 4, brow: "#1d1218", mouth: MOUTH.smile, look: [1.8, 0.4],
+    head: head({ blink: o.blink, c: DEEP, w: 19, jaw: 10, dx: 4, brow: "#1d1218", mouth: MOUTH.smile, look: [1.8, 0.4],
       hair: lines("M-18,-50 L-10,-13 Q-4,-7 3,-8", 4.4) + lines("M-18,-50 L-10,-13 Q-4,-7 3,-8", 1.8, "#8590b3") + path("M-25,-49 Q-30,-74 -4,-79 Q27,-82 30,-55 Q4,-63 -25,-49", "#ffd166", { s: 2.6 }) + flat("M14,-77 Q28,-73 28.4,-57 Q22,-59 14,-59.4 Q20,-68 14,-77", "#d99a2b") + path("M-15,-64 q5,-8 13,-9 q-5,5 -6,10z M2,-65 q3,-7 11,-8 q-4,4 -3,9z", "#3a3152", { s: 1.6 }) }),
     arms: fist(27, 56, 84, DEEP[1]) + arm([18, 11], [28, 34], [26.4, 51], 11.6, "#23776d") + fist(-11, 22, -10, DEEP[0]) + arm([-18, 11], [-28, 36], [-16, 25], 11.6, "#37a597") },
   // Brought it in from her desk, so it wouldn't be lonely. She hasn't got a desk.
   { leg: 55, body: 53, w: 25, c: PALE, top: ["#a58ad6", "#7c62b3"], pants: ["#c98f86", "#a36c66"], shoe: shoes.plum, skirt: [31, ["#4f5f96", "#3a4777"]],
     front: neck(PALE) + path("M-11,-2 L0,52 L11,-2 Q0,8 -11,-2", "#fff6e6", { s: 2 }) + collar("#fff", "#e3d9ee") + badge(0, 30),
-    head: head({ c: PALE, w: 19, jaw: 12, dx: 4, specs: true, brow: "#b9b2c8", mouth: MOUTH.smile, nose: "small", look: [0.8, 0.6],
+    head: head({ blink: o.blink, c: PALE, w: 19, jaw: 12, dx: 4, specs: true, brow: "#b9b2c8", mouth: MOUTH.smile, nose: "small", look: [0.8, 0.6],
       back: path("M-18,-24 Q-31,-22 -29,-44 Q-34,-72 0,-74 Q27,-73 24,-44 L10,-30Z", "#efeaf6", { s: 2.6 }),
       hair: path("M-20,-33 Q-27,-72 1,-73 Q25,-73 23,-50 Q14,-53 10,-62 Q-3,-52 -13,-53 Q-14,-40 -20,-33", "#efeaf6", { s: 2.4 }) + lines("M-19,-54 q1,-11 11,-13 M-24,-40 q-2,6 1,10", 2.2, "#bdb4d0") }),
     arms: fist(30, 40, 120, PALE[1]) + arm([19, 11], [33, 28], [31, 35], 11, "#7c62b3") +
@@ -292,14 +293,14 @@ const LINE: Who[] = [
   // He's done lines before. There's soup in that.
   { leg: 60, body: 57, w: 31, c: TAN, top: ["#3f5aa6", "#2b3f7a"], pants: ["#7d5f55", "#5c433e"], shoe: shoes.black,
     front: neck(TAN) + path("M-13,-2 L0,24 L13,-2 Q0,8 -13,-2", "#e9f1fb", { s: 2.2 }) + collar("#fff", "#d3def0") + lines("M-28,47 Q0,55 28,47", 1.8, "#1d2850") + badge(4, 28),
-    head: head({ c: TAN, w: 21, jaw: 14, dx: 4, brow: "#3a2a30", brows: "M-15,-49.4 q7,-5 13,-.6 M4,-50 q7,-4 13,1.4", nose: "big", mouth: "", eyes: "lid", look: [1.6, 0.8],
+    head: head({ blink: o.blink, c: TAN, w: 21, jaw: 14, dx: 4, brow: "#3a2a30", brows: "M-15,-49.4 q7,-5 13,-.6 M4,-50 q7,-4 13,1.4", nose: "big", mouth: "", eyes: "lid", look: [1.6, 0.8],
       hair: path("M-7,-56 L2,-67 L12,-56Z", "#ee6a5c", { s: 2 }) + path("M-23,-45 Q-35,-66 -18,-76 Q0,-88 19,-77 Q36,-67 26,-45 Q21,-57 2.6,-65 Q-15,-57 -23,-45", "#e8a23a", { s: 2.6 }) + flat("M16,-77 Q34,-67 26,-48 Q22,-56 13,-60 Q22,-68 16,-77", "#b9761f") + lines("M2,-65 Q-12,-65 -26,-54 M0,-66.4 Q-13,-72 -25,-66 M4,-66 Q16,-72 28,-65 M2.6,-65 Q16,-64 27.6,-54 M-1,-67 Q4,-77 13,-80", 1.9),
       over: path("M-21,-36 Q-24,-14 -12,-2 Q2,12 14,-1 Q25,-12 22,-35 Q17,-22 13,-25 Q4,-30 -4,-25 Q-14,-20 -21,-36", "#3f343f", { s: 2.5 }) + lines("M-9,-8 q3,6 8,8 M-14,-16 q2,6 5,9 M8,-4 q4,-3 5,-8", 1.8, "#6b5c6c") + path("M-8,-20 Q-4,-28 5,-26.6 Q14,-28 18,-20 Q10,-19 5,-22 Q0,-19 -8,-20", "#3f343f", { s: 1.8 }) + lines("M1,-17 q5,3 9,0", 2.2, "#d98a78") }),
     arms: fist(22, 42, 150, TAN[1]) + arm([24, 12], [37, 36], [27, 44], 13, "#cdd9ee") + at(13, 37, path("M-6.6,-16 H6.6 V12 H-6.6Z", "#b7c0d6", { s: 2.2 }) + flat("M1.6,-15 H5.6 V11 H1.6Z", "#8590b3") + path("M-5.4,-25 H5.4 L6.6,-16 H-6.6Z", "#c9493f", { s: 2 })) + fist(8, 44, 0, TAN[0]) + arm([-24, 12], [-35, 43], [2, 45], 13, "#e9f1fb") },
   // It's her lamp. She isn't leaving it with the sort of people who'd take a lamp.
   { leg: 61, body: 53, w: 22, c: ["#f2c9a0", "#d6a177", "#a86f48"], top: ["#ee6a5c", "#b8453f"], pants: ["#2f4a78", "#213557"], shoe: shoes.white,
     front: neck(["#f2c9a0", "#d6a177", "#a86f48"]) + path("M-10,-3 Q0,14 10,-3 L12,3 Q0,21 -12,3Z", "#f58f80", { s: 2 }) + badge(0, 27),
-    head: head({ c: ["#f2c9a0", "#d6a177", "#a86f48"], w: 18, jaw: 10, dx: 4, brow: "#241a2a", brows: "M-14,-49.6 q6,-3 11,-.6 M5,-50.4 q6,-3 11,.6", mouth: MOUTH.hm, nose: "small", look: [1.8, 0.6],
+    head: head({ blink: o.blink, c: ["#f2c9a0", "#d6a177", "#a86f48"], w: 18, jaw: 10, dx: 4, brow: "#241a2a", brows: "M-14,-49.6 q6,-3 11,-.6 M5,-50.4 q6,-3 11,.6", mouth: MOUTH.hm, nose: "small", look: [1.8, 0.6],
       back: path("M-20,-17 Q-30,-18 -28,-40 Q-31,-75 0,-75 Q27,-74 25,-42 Q26,-24 22,-18 L8,-24Z", "#2d2236", { s: 2.6 }),
       hair: path("M-15,-19 Q-28,-16 -27,-40 Q-30,-74 1,-74 Q25,-74 24,-47 Q18,-53 14,-53.6 Q2,-55 -10,-52 Q-15,-40 -15,-19", "#2d2236", { s: 2.4 }) + lines("M-21,-42 Q-21,-62 -6,-67", 2.6, "#5d4c72"), noEar: true }),
     arms: fist(27, 54, 84, "#d6a177") + arm([16, 11], [26, 32], [26, 49], 10.6, "#b8453f") + lines("M26,60 Q36,70 27,82", 4.4) + lines("M26,60 Q36,70 27,82", 1.8, "#fff6e6") + at(26, 84, path("M-4,-4 h8 v7 h-8z", "#fff6e6", { s: 1.8 }) + lines("M-2,3 v5 M2,3 v5", 1.8), 1, 14) +
@@ -309,7 +310,7 @@ const LINE: Who[] = [
   { leg: 62, body: 52, w: 21, c: PALE, top: ["#5aa05c", "#3c7846"], pants: ["#e0a33a", "#b3781f"], shoe: shoes.brown, skirt: [33, ["#5aa05c", "#3c7846"]], lean: 4,
     back: path("M-40,20 h26 v34 q-13,5 -26,0z", "#fff1d8", { s: 2.4 }) + path("M-33,40 a4,4 0 0 1 1,-8 a5.4,5.4 0 0 1 10,-1 a4.6,4.6 0 0 1 2,9z", "#7fb4d8", { s: 1.8 }),
     front: neck(PALE) + path("M-11,-3 Q0,5 11,-3 L14,5 Q8,12 1,6 Q-6,12 -14,5Z", "#fff6e6", { s: 2 }) + lines("M-19,52 Q0,59 19,52", 4.6, INK) + lines("M-19,52 Q0,59 19,52", 2, "#2c5c36") + badge(4, 27),
-    head: head({ c: PALE, w: 19, jaw: 10, dx: 4, brow: "#8f3f1c", brows: "M-14,-52 q6,-5 12,-2 M5,-54 q6,-4 12,1", mouth: "x", grin: true, nose: "small", look: [2, 0],
+    head: head({ blink: o.blink, c: PALE, w: 19, jaw: 10, dx: 4, brow: "#8f3f1c", brows: "M-14,-52 q6,-5 12,-2 M5,-54 q6,-4 12,1", mouth: "x", grin: true, nose: "small", look: [2, 0],
       back: path("M-18,-18 q-10,5 -13,-4 q-10,-1 -7,-11 q-8,-5 -3,-12 q-7,-7 0,-13 q-3,-10 7,-12 q2,-10 12,-8 q6,-8 15,-3 q9,-5 14,3 q10,0 10,10 q8,4 4,12 q4,8 -3,11 q3,9 -5,12 q-2,7 -9,4z", "#d9713a", { s: 2.6 }),
       hair: path("M-19,-38 Q-25,-66 0,-68 Q24,-67 21,-46 Q11,-50 7,-59 Q-4,-48 -15,-51 Q-16,-43 -19,-38", "#d9713a", { s: 2.4 }) + lines("M-29,-30 q-5,-4 -2,-9 M-30,-52 q0,-7 6,-8 M-14,-71 q5,-5 11,-1", 2.2, "#f5a366"), noEar: true,
       over: flat("M-9,-30 h2 v2 h-2z M-5,-27.6 h2 v2 h-2z M13,-29 h2 v2 h-2z", "#c97a52") }),
@@ -318,7 +319,7 @@ const LINE: Who[] = [
 
 /** Six of them, facing right. The front one's at x 0. */
 export const queue = (o: { step?: 0 | 1 | 2 } = {}): string =>
-  shadows(LINE.map((_, i) => -i * LINE_PITCH)) + LINE.map((p, i) => stand(-i * LINE_PITCH, p, o.step ? (i % 2 ? 3 - o.step : o.step) : 0)).join("");
+  shadows(LINE().map((_, i) => -i * LINE_PITCH)) + LINE().map((p, i) => stand(-i * LINE_PITCH, p, o.step ? (i % 2 ? 3 - o.step : o.step) : 0)).join("");
 
 // ---- The people from the meeting. It's over. They checked. ----------------------------
 
@@ -342,39 +343,39 @@ export function meeting(o: { talk?: boolean } = {}): string {
   return t + path("M45.6,43 Q52,12 45,-4 L38,-50 L26,-48 L30,4 Q25,20 28,43", suit, { s: 2.6 }) + lines("M44.4,20 Q47,6 42.6,-4 L36,-46", 2.4, rim) + at(31, -56, path("M-7,6 Q-9,-2 -6,-8 Q-2,-11 1,-9 Q6,-10 7,-5 Q9,2 6,7Z", "#d98d78", { s: 2.2 }) + lines("M-2.6,-8 v6 M1.6,-8.4 v6", 1.3), 1, -10);
 }
 
-const FRESH: Who[] = [
+const FRESH = (o: Mood = {}): Who[] => [
   { leg: 60, body: 54, w: 24, c: PEACH, top: ["#8a4590", "#642d6e"], pants: ["#d9a58c", "#b07f6c"], shoe: shoes.black, skirt: [30, ["#4a4570", "#332e54"]],
-    front: neck(PEACH) + lapels("#a860ad", "#642d6e", "#fff6e6"), head: spokes({ out: true, dx: 4 }),
+    front: neck(PEACH) + lapels("#a860ad", "#642d6e", "#fff6e6"), head: spokes({ out: true, dx: 4, ...o }),
     arms: fist(24, 24, 190, PEACH[1]) + arm([18, 11], [30, 36], [26, 29], 11.4, "#642d6e") + folder(8, 26, 8) + fist(4, 38, -10, PEACH[0]) + arm([-18, 11], [-28, 42], [-2, 39], 11.4, "#8a4590") },
   // Hasn't seen a colour other than red since breakfast.
   { leg: 62, body: 56, w: 29, c: DARK, top: ["#a9d0ee", "#7aa5cc"], pants: ["#57506e", "#3d3752"], shoe: shoes.brown,
     front: neck(DARK) + at(2, 2, tie("#e8a23a", "#c47f22"), 1, 5) + collar("#e2f1fb", "#bcd7ec"),
-    head: head({ c: DARK, w: 21, jaw: 13, dx: 4, brow: "#c9c2d4", brows: "M-14,-56 q6,-4 12,-1 M4,-57 q6,-4 12,1", mouth: "", nose: "big", eyes: "open", look: [1.8, -0.6],
+    head: head({ blink: o.blink, c: DARK, w: 21, jaw: 13, dx: 4, brow: "#c9c2d4", brows: "M-14,-56 q6,-4 12,-1 M4,-57 q6,-4 12,1", mouth: "", nose: "big", eyes: "open", look: [1.8, -0.6],
       hair: path("M-22,-34 Q-27,-40 -25,-50 Q-22,-54 -20,-52 Q-20,-42 -18,-36Z", "#c9c2d4", { s: 2.2 }) + flat("M-10,-60 q6,-3 11,-2 l-1,2.6 q-5,-.4 -9,1.6z", "#fff", 0.45),
       over: lines("M-21,-40 L-8,-34", 2) + shades(5, -32, 3) + path("M-10,-20 Q-4,-26 5,-25 Q14,-26 19,-20 Q19,-6 6,-4 Q-6,-5 -10,-20 M-3,-17.4 q8,4.4 14,-.6 q-3,-3 -7,-2.4 q-4,0 -7,3", "#c9c2d4", { s: 2.2, x: 'fill-rule="evenodd"' }) }),
     arms: fist(16, 33, 170, DARK[1]) + arm([23, 12], [36, 36], [22, 35], 12.6, "#7aa5cc") + folder(6, 33, -82, "#7fc4a8", "#4f9680") + fist(8, 44, 0, DARK[0]) + arm([-23, 12], [-33, 43], [2, 44], 12.6, "#a9d0ee") },
   { leg: 57, body: 52, w: 23, c: TAN, top: ["#e58aa6", "#bb5f7f"], pants: ["#4a4570", "#332e54"], shoe: shoes.white, skirt: [45, ["#e58aa6", "#bb5f7f"]],
-    front: "", head: head({ c: TAN, w: 18, jaw: 10, dx: 4, eyes: "glad", brow: "#4a2a20", brows: "M-13,-51 q6,-4 11,-1.4 M5,-52.4 q6,-3 11,1", mouth: "x", grin: true, nose: "small", noEar: true,
+    front: "", head: head({ blink: o.blink, c: TAN, w: 18, jaw: 10, dx: 4, eyes: "glad", brow: "#4a2a20", brows: "M-13,-51 q6,-4 11,-1.4 M5,-52.4 q6,-3 11,1", mouth: "x", grin: true, nose: "small", noEar: true,
       back: path("M-19,-8 Q-32,-24 -27,-50 Q-25,-74 2,-75 Q27,-74 27,-46 Q28,-22 20,-8 Q28,8 14,17 Q0,24 -16,16 Q-28,6 -19,-8Z", "#4fb8ac", { s: 2.6 }),
       hair: `<path d="M-26,-46 Q-25,-74 2,-75 Q27,-74 26,-44 Q26,-22 18,-9 Q8,-1 2,-1 Q-8,-1 -17,-9 Q-28,-24 -26,-46 M-17,-42 Q-18,-24 -9,-14 Q1,-5 11,-13 Q20,-24 18.6,-42 Q17,-60 2,-60 Q-15,-60 -17,-42" fill="#4fb8ac" fill-rule="evenodd" stroke="${INK}" stroke-width="2.4" stroke-linejoin="round"/>` + flat("M15,-71 Q27,-64 25,-44 Q25,-24 17,-10 L13,-13 Q21,-26 20,-44 Q19,-58 10,-62Z", "#2f8f83") + lines("M-15,-9 Q-2,6 16,-2 M-21,-20 Q-22,-8 -14,0", 2, "#2f8f83") }),
     arms: fist(22, 30, 176, TAN[1]) + arm([17, 13], [30, 36], [25, 33], 11, "#bb5f7f") + folder(9, 33, -6) + fist(4, 46, -4, TAN[0]) + arm([-17, 13], [-27, 43], [-2, 46], 11, "#e58aa6") },
   // Looking at a lamp. A yellow one. It's beautiful.
   { leg: 71, body: 57, w: 22, c: PALE, top: ["#f4f8fc", "#c3cde0"], pants: ["#8a7a6a", "#655a50"], shoe: shoes.brown,
     front: neck(PALE) + at(0, 4, tie("#37a597", "#2f8f83"), 1, -7) + collar() + lines("M-13,6 L-12,58 M13,6 L12,58", 5) + lines("M-13,6 L-12,58 M13,6 L12,58", 2, "#a3453f"),
-    head: head({ c: PALE, w: 18, jaw: 10, dx: 4, eyes: "squint", brow: "#a8813f", brows: "M-13,-47 q6,-3 11,1 M5,-47 q5,-3.6 11,-1", mouth: "M-6,-18 Q3,-13 11,-20", nose: "big",
+    head: head({ blink: o.blink, c: PALE, w: 18, jaw: 10, dx: 4, eyes: "squint", brow: "#a8813f", brows: "M-13,-47 q6,-3 11,1 M5,-47 q5,-3.6 11,-1", mouth: "M-6,-18 Q3,-13 11,-20", nose: "big",
       hair: path("M-20,-38 Q-25,-54 -21,-62 Q-22,-74 -8,-73 Q0,-81 10,-74 Q24,-74 22,-58 Q24,-50 20,-46 Q16,-56 6,-58 Q-8,-56 -14,-56 Q-16,-46 -20,-38", "#d9b060", { s: 2.6 }) + lines("M-12,-66 q8,-5 16,-1", 2, "#a8813f"),
       over: lines("M-13,-22 q2,-3 5,-3", 1.4, "#d9a58c") }),
     arms: arm([16, 11], [37, 6], [24, -41], 10.6, "#c3cde0") + at(20, -51, path("M-12,-1 Q-11,-6 -5,-6 L7,-5 Q11,0 9,6 L2,7 Q-4,3 -10,3 Q-13,2 -12,-1", PALE[0], { s: 2.2 }) + lines("M-8,-1.4 h8", 1.3), 1, -6) + shades(11, 41, 14) + fist(-3, 42, 4, PALE[0]) + arm([-16, 11], [-27, 41], [-9, 42], 10.6, "#f4f8fc") },
   { leg: 57, body: 54, w: 28, c: OLIVE, top: ["#5b7a9c", "#425c7a"], pants: ["#3a3152", "#2a2340"], shoe: shoes.coral,
     front: neck(OLIVE) + path("M-15,-2 Q0,18 15,-2 L19,6 Q0,28 -19,6Z", "#6c8cb0", { s: 2.2 }) + lines("M-6,15 v11 M7,15 v11", 3.4) + lines("M-6,15 v10 M7,15 v10", 1.5, "#fff6ea") + path("M-14,55 L-10,42 H12 L16,55", "#4d6a8a", { s: 2 }),
-    head: head({ c: OLIVE, w: 21, jaw: 14, dx: 4, eyes: "shut", brow: "#241a2a", brows: "M-14,-50 q6,-3 12,0 M5,-50.6 q6,-3 12,.6", mouth: "x", grin: true,
+    head: head({ blink: o.blink, c: OLIVE, w: 21, jaw: 14, dx: 4, eyes: "shut", brow: "#241a2a", brows: "M-14,-50 q6,-3 12,0 M5,-50.6 q6,-3 12,.6", mouth: "x", grin: true,
       back: circ(-11, -73.6, 8.6, "#2d2236", { s: 2.6, ry: 8 }),
       hair: flat("M-19,-34 Q-19,-18 -11,-10 Q0,-3 11,-10 Q20,-18 20,-34 Q16,-26 3,-27 Q-12,-26 -19,-34", "#2d2236", 0.28) + path("M-22,-38 Q-28,-70 1,-71 Q28,-70 23,-40 Q21,-54 10,-57 Q-8,-58 -16,-53 Q-18,-44 -22,-38", "#2d2236", { s: 2.6 }) + lines("M-14,-60 q2,-7 10,-8", 2.2, "#5d4c72"), over: shades(5, -58, -3) }),
     arms: fist(29, 57, 84, OLIVE[1]) + arm([22, 12], [32, 34], [29, 52], 12.6, "#425c7a") + folder(-2, 36, -70, "#f2a6b5", "#c9748a") + fist(11, 44, 0, OLIVE[0]) + arm([-22, 12], [-32, 44], [5, 44], 12.6, "#5b7a9c") },
 ];
 
 /** They found a line, and got in the back of it. Front one's at x 0. */
-export const queue5 = (): string => shadows(FRESH.map((_, i) => -i * LINE_PITCH)) + FRESH.map((p, i) => stand(-i * LINE_PITCH, p)).join("");
+export const queue5 = (): string => shadows(FRESH().map((_, i) => -i * LINE_PITCH)) + FRESH().map((p, i) => stand(-i * LINE_PITCH, p)).join("");
 
 // ---- Outside. The reader's dead. The badges are ready. ----------------------------------
 
@@ -421,7 +422,7 @@ export const lineup = (): string => shadows(EARLY.map((_, i) => i * LINEUP_PITCH
 // ---- The first in line. ------------------------------------------------------------------
 
 /** A coat stand, from behind. For about a second, it's a man. */
-export function coatRack(o: { vest?: boolean; held?: boolean } = {}): string {
+export function coatRack(o: { vest?: boolean; held?: boolean; back?: boolean } = {}): string {
   const wood = "#a0694a", woodDk = "#74422f", tan = "#d3a365", tanDk = "#a87636", hat = "#7a4a34", hatDk = "#56301f";
   let t = path("M2,-32 Q4,-13 17,-9 Q27,-7 28,0 H21 Q19,-4 11,-5 Q-2,-8 -4,-22Z", woodDk, { s: 2.4 }) + path("M-2,-32 Q-4,-13 -17,-9 Q-27,-7 -28,0 H-21 Q-19,-4 -11,-5 Q2,-8 4,-22Z", wood, { s: 2.4 }) + rect(-3.6, -70, 7.2, 50, wood, { s: 2.4 }) + flat("M.6,-60 h2 v39 h-2z", woodDk) + path("M-5,-24 H5 L4,0 Q0,2.6 -4,0Z", wood, { s: 2.4 }) + circ(0, -24, 6.4, "#e0a33a", { s: 2, ry: 2.8 });
   // One hook that isn't a shoulder.
@@ -436,8 +437,8 @@ export function coatRack(o: { vest?: boolean; held?: boolean } = {}): string {
   if (o.vest) {
     t += path("M-11,-147 Q-23,-143 -24,-137 Q-19,-124 -26,-112 L-25,-78 Q0,-71 25,-78 L26,-112 Q19,-124 24,-137 Q23,-143 11,-147Z", "#ff7a2a", { s: 2.8 }) + flat("M11,-146 Q22,-142 22.6,-137 Q18,-124 24.6,-111.4 L23.6,-79 Q17,-76.6 12,-76 Q16,-112 11,-146Z", "#cf5517");
     t += stroke("M-14.6,-143 V-111 M14.6,-143 V-111", 8, INK) + stroke("M-14.6,-143.4 V-111 M14.6,-143.4 V-111", 4, "#fff3a8") + stroke("M-25.4,-88.6 Q0,-82 25.4,-88.6", 8.6, INK) + stroke("M-24,-88.4 Q0,-82 24,-88.4", 4.8, "#fff3a8");
-    // It gets carried both ways round, and lettering doesn't like that.
-    t += path("M-23.6,-116 Q0,-111 23.6,-116 L23.6,-97 Q0,-91.6 -23.6,-97Z", "#fff6e6", { s: 1.8 }) + (o.held ? lines("M-15,-107.6 Q0,-104.6 15,-107.6 M-18,-100.4 Q0,-97 18,-100.4", 2.4) : text("INCIDENT", 0, -106, 6.8, INK, { align: "middle" }) + text("COMMANDER", 0, -98.4, 5.5, INK, { align: "middle" }));
+    // `back`: it's about to be turned round, and lettering doesn't like that.
+    t += path("M-23.6,-116 Q0,-111 23.6,-116 L23.6,-97 Q0,-91.6 -23.6,-97Z", "#fff6e6", { s: 1.8 }) + (o.back ? lines("M-15,-107.6 Q0,-104.6 15,-107.6 M-18,-100.4 Q0,-97 18,-100.4", 2.4) : text("INCIDENT", 0, -106, 6.8, INK, { align: "middle" }) + text("COMMANDER", 0, -98.4, 5.5, INK, { align: "middle" }));
   }
   // The collar's up. It looks like it knows something.
   t += path("M-15,-143 L-17,-159 H17 L15,-143 Q0,-137 -15,-143", tan, { s: 2.4 }) + flat("M6,-158 H15.6 L14,-143.6 Q10,-141.6 5,-141Z", tanDk);
@@ -449,6 +450,6 @@ export function coatRack(o: { vest?: boolean; held?: boolean } = {}): string {
 
 const shade = circ(0, 1, 29, INK, { ry: 6, s: 0, x: 'opacity=".4"' });
 /** `i`th in the line, 0 to 5. The first one's `second`. */
-export const inLine = (i: number, step: 0 | 1 | 2 = 0): string => shade + stand(0, LINE[i]!, step);
+export const inLine = (i: number, step: 0 | 1 | 2 = 0, mood: Mood = {}): string => shade + stand(0, LINE(mood)[i]!, step);
 /** `i`th out of the meeting, 0 to 4. */
-export const outOfMeeting = (i: number, step: 0 | 1 | 2 = 0): string => shade + stand(0, FRESH[i]!, step);
+export const outOfMeeting = (i: number, step: 0 | 1 | 2 = 0, mood: Mood = {}): string => shade + stand(0, FRESH(mood)[i]!, step);

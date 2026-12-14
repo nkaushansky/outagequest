@@ -82,6 +82,8 @@ export interface Thing {
 export interface Item {
   name: string;
   also?: string[];
+  /** Too big for a pocket. He pulls it along, and the room draws it behind him. */
+  towed?: boolean;
   /** Drawn in a 48x48 box. */
   icon: string;
   look: Response;
@@ -116,6 +118,8 @@ export type View = Record<string, boolean>;
 export interface Outfit {
   worn?: boolean;
   sticker?: boolean;
+  /** Pulling something along behind him. The coffee's had to change hands. */
+  tow?: boolean;
 }
 
 /** What an actor gets to know when it's asked what it's doing. */
@@ -129,6 +133,7 @@ export interface Moment {
 }
 
 export const GONE = -9999;
+export type Box = [x: number, y: number, w: number, h: number];
 
 export interface Actor {
   /** Matches the thing you get when you tap it. */
@@ -142,8 +147,9 @@ export interface Actor {
   /** Which frame, and where its (0, 0) sits, right now. `sx` stretches it
    *  sideways, so -1 turns it around. x: GONE means not here. Two actors can
    *  share an id, if their boxes match and only one's here at a time. The id
-   *  "mel" plays his own frames, in whatever he's wearing. */
-  play(t: number, s: Moment): { frame: string; x: number; y: number; sx?: number };
+   *  "mel" plays his own frames, in whatever he's wearing. `clip` is a box in
+   *  the room, and nothing outside it shows: for doorways. */
+  play(t: number, s: Moment): { frame: string; x: number; y: number; sx?: number; clip?: Box };
 }
 
 /** What a cutscene can do. */
@@ -160,7 +166,7 @@ export interface Stage {
   pose(name: string, ms: number): void;
   melAt(): { x: number; y: number };
   /** A drawing of Mel in whatever he's wearing. */
-  mel(pose?: "phone" | "reach" | "sit" | "sit"): string;
+  mel(pose?: "phone" | "reach" | "sit", vest?: boolean): string;
   moveMel(x: number, y: number): void;
   /** Send him on his way. Doesn't drag the camera along. */
   walkMel(x: number, y?: number): Promise<void>;
@@ -171,6 +177,8 @@ export interface Stage {
   fade(out: boolean): Promise<void>;
   wait(ms: number): Promise<void>;
   sfx(name: string): void;
+  /** Change a flag now, in the middle of things, and redraw. */
+  set(flag: string, on: boolean): void;
   /** One of this room's actors, in one of its frames. */
   frame(actor: string, name: string): HTMLCanvasElement | null;
   /** A drawing, rasterised and ready for drawImage in its own box. */

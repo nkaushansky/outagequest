@@ -219,13 +219,19 @@ function lit(x: number, y: number, k: number, o: { hair: string; body: string; f
     path("M-8,-16 h16 v10 q-8,7 -16,0z", "#7a2030", { s: 3 }) + path("M-19,-42 Q-19,-62 0,-62 Q19,-62 19,-42 Q20,-24 10,-13 Q0,-6 -10,-13 Q-20,-24 -19,-42", f, { s: 3.6 }) + at(dx, 0, (o.eyes ?? stroke("M-13,-39 l8,3.4 l-8,3.4 M13,-39 l-8,3.4 l8,3.4", 3.4, INK)) + (o.mouth ?? stroke("M-6,-18 q6,-4 12,0", 3.2, INK))) + o.hair + (o.rim ? stroke(o.rim, 3.2, "#ff8a62") : "") + (o.over ?? ""), k);
 }
 
+const D = "#270a20", E = "#3a0f2c", F = "#561a3a", gold = "#a8482e", hand = "#c24a4a", rim = "#ff7a58", hot = "#ff8a62";
+const arm = (d: string, c: string) => path(d, "none", { s: 16 }) + path(d, "none", { s: 9.6, sc: c });
+const folder = (x: number, y: number, r: number) => at(x, y, path("M-22,-13 h14 l4,5 h26 v22 h-44z", "#e0913f", { s: 3.4 }) + flat("M-20.4,-5 h40.8 v5 h-40.8z", "#ffc07a"), 1, r);
+const shades = path("M-19,-42 H19 L17,-32 Q10,-27 2,-37 H-2 Q-10,-27 -17,-32Z", INK, { s: 2 }) + stroke("M-13,-39 l5,0 M5,-39 l5,0", 2.4, hot);
+/** The one on the near end, who does the talking. She got a good chair, and the worst of the light. */
+export const spokeswoman = (talk = false): string =>
+  lit(1107, 218, 0.67, { drop: 26, dx: 4, body: D, eyes: shades, mouth: talk ? path("M-6,-21 Q1,-24 9,-21 Q8,-11 1,-11 Q-5,-11 -6,-21Z", "#2a0a1a", { s: 2.6 }) : undefined, back: path("M-20,-4 Q-34,-14 -28,-44 Q-30,-74 0,-75 Q29,-74 27,-44 Q33,-14 20,-4Z", gold, { s: 3.4 }),
+    hair: path("M-18,-32 Q-27,-69 0,-71 Q26,-69 21,-34 Q20,-50 9,-60 Q-2,-51 -15,-49 Q-17,-40 -18,-32", gold, { s: 3 }), rim: "M-25,-20 Q-27,-36 -25,-48 Q-24,-69 -2,-71",
+    over: folder(4, -53, -12) + arm("M-29,24 Q-42,-2 -25,-39", E) + stroke("M-35.6,10 Q-39,-8 -29,-32", 2.4, rim) + path("M-29,-47 q5,-8 12,-4 q8,2 5,8 q-3,8 -11,7 q-8,-2 -6,-11", hand, { s: 3 }) });
+
 /** Five of them. The app says it's a quick one. The same five get in the line later,
  *  so the hair, the beard and the bun have to match `queue5()` in staff.ts. */
 function meeting(): string {
-  const D = "#270a20", E = "#3a0f2c", F = "#561a3a", gold = "#a8482e", hand = "#c24a4a", rim = "#ff7a58", hot = "#ff8a62";
-  const arm = (d: string, c: string) => path(d, "none", { s: 16 }) + path(d, "none", { s: 9.6, sc: c });
-  const folder = (x: number, y: number, r: number) => at(x, y, path("M-22,-13 h14 l4,5 h26 v22 h-44z", "#e0913f", { s: 3.4 }) + flat("M-20.4,-5 h40.8 v5 h-40.8z", "#ffc07a"), 1, r);
-  const shades = path("M-19,-42 H19 L17,-32 Q10,-27 2,-37 H-2 Q-10,-27 -17,-32Z", INK, { s: 2 }) + stroke("M-13,-39 l5,0 M5,-39 l5,0", 2.4, hot);
   let s = "";
   // Behind the table. Straight bottoms, because that's where the table is.
   s += lit(1134, 197, 0.57, { drop: 24.6, body: F, hair: "", rim: "M-17,-50 Q-13,-59.6 0,-59.6 Q13,-59.6 17,-50", eyes: shades, mouth: path("M-13,-22 Q-6,-27 0,-25 Q6,-27 13,-22 Q13,-5 0,-3 Q-13,-5 -13,-22Z", "#f0a08c", { s: 3 }) + stroke("M-5,-16 q5,-3.4 10,0", 3, INK) });
@@ -234,10 +240,8 @@ function meeting(): string {
   // The room thinks it's empty. Somebody has to disagree with it.
   s += lit(1166, 197, 0.61, { drop: 23, body: "#6e2440", mouth: path("M-7,-21 H8 Q7,-11 0,-11 Q-7,-11 -7,-21Z", "#2a0a1a", { s: 2.6 }), hair: path("M-21,-38 Q-27,-54 -22,-62 Q-22,-75 -8,-73 Q0,-81 10,-74 Q24,-74 23,-58 Q25,-48 21,-38 Q18,-52 6,-56 Q-8,-55 -14,-54 Q-18,-48 -21,-38", gold, { s: 3.4 }), rim: "M-20,-62 Q-18,-71 -8,-69.4 Q0,-76 9,-70.4 Q19,-70 19.6,-60",
     back: path("M28,14 Q50,-18 35,-56", "none", { s: 18 }) + path("M28,14 Q50,-18 35,-56", "none", { s: 11.6, sc: "#6e2440" }) + stroke("M36,8 Q53,-18 39.4,-56", 2.6, rim) + at(1, 9, path("M26,-64 L22,-84 Q24,-88 28,-85 L30,-76 L31,-92 Q35,-95 37,-91 L37,-77 L42,-90 Q46,-92 48,-87 L43,-74 L50,-78 Q54,-76 51,-72 L41,-62Z", hand, { s: 3 })) });
-  // The two on the ends got the good chairs, and the worst of it.
-  s += lit(1107, 218, 0.67, { drop: 26, dx: 4, body: D, eyes: shades, back: path("M-20,-4 Q-34,-14 -28,-44 Q-30,-74 0,-75 Q29,-74 27,-44 Q33,-14 20,-4Z", gold, { s: 3.4 }),
-    hair: path("M-18,-32 Q-27,-69 0,-71 Q26,-69 21,-34 Q20,-50 9,-60 Q-2,-51 -15,-49 Q-17,-40 -18,-32", gold, { s: 3 }), rim: "M-25,-20 Q-27,-36 -25,-48 Q-24,-69 -2,-71",
-    over: folder(4, -53, -12) + arm("M-29,24 Q-42,-2 -25,-39", E) + stroke("M-35.6,10 Q-39,-8 -29,-32", 2.4, rim) + path("M-29,-47 q5,-8 12,-4 q8,2 5,8 q-3,8 -11,7 q-8,-2 -6,-11", hand, { s: 3 }) });
+  // The two on the ends are closest.
+  s += spokeswoman();
   s += lit(1231, 218, 0.67, { drop: 26, dx: -3, body: F, face: "#b8404a", hair: `<path d="M-26,-44 Q-26,-72 1,-73 Q27,-72 27,-44 Q29,-20 20,-4 Q0,8 -20,-4 Q-28,-20 -26,-44 M-17,-42 Q-18,-24 -9,-14 Q0,-6 10,-14 Q19,-24 17.6,-42 Q16,-59 1,-59 Q-15,-59 -17,-42" fill="${E}" fill-rule="evenodd" stroke="${INK}" stroke-width="3.4" stroke-linejoin="round"/>`, rim: "M-10,-69.4 Q22,-72 23.6,-44 Q25,-24 18.6,-9",
     over: folder(-7, -12, 8) + arm("M28,24 Q36,4 18,-8", F) + path("M8,-16 q8,-4 11,3 q1,8 -5,9 q-8,-1 -6,-12", hand, { s: 3 }) });
   return g("meeting", s);
@@ -269,17 +273,20 @@ function front(v: View): string {
 const sensor = (v: View) => g("sensor", path("M1170,74 H1190 V79 Q1190,88 1180,89 Q1170,88 1170,79Z", "#f2f4fa", { s: 2 }) + flat("M1183,75 H1189 V79 Q1189,86 1182,88 Q1185,82 1183,75", "#b7c0d6") + stroke("M1172,79.6 H1188", 1.4, "#8590b3") + circ(1180, 84, 2, v.over ? "#6f7a9c" : "#35e08a", { s: 1 }));
 const glare = (v: View) => flat("M1070,255 L1126,107 h20 L1090,255z M1098,255 L1154,107 h6 L1104,255z M1262,255 L1294,170 v46 L1280,255z", "#fff", v.over ? 0.1 : 0.12);
 
+/** Shut, or open a crack. That's as finished as a meeting ever looks. */
+const ajar = (v: View, s: string) => (v.empty && v.over ? `<g transform="matrix(.9,0,0,1,138.7,0)">${s}</g>` : s);
 function roomdoor(v: View): string {
-  let s = rect(1305, 81, 82, 183, v.over ? "#8fa0e0" : "#ffb090", { s: 0, x: 'opacity=".08"' });
+  // All the way open, for as long as it takes five people to say sorry to each other.
+  if (v.empty && !v.over) return g("roomdoor", rect(1305, 82, 82, 182, "#ffb090", { s: 0, x: 'opacity=".08"' }) + poly([[1387, 82], [1361, 71], [1361, 281], [1387, 264]], STEEL, { s: 2.2 }) + poly([[1383, 92], [1366, 85], [1366, 269], [1383, 256]], "#ffd0b8", { s: 1.6, x: 'fill-opacity=".5"' }) + stroke("M1364.6,192 V230", 4.6, INK) + stroke("M1364.6,192 V230", 2, BRASS));  let s = rect(1305, 81, 82, 183, v.over ? "#8fa0e0" : "#ffb090", { s: 0, x: 'opacity=".08"' });
   const frame = "M1305,82 H1387 V264 H1305Z M1313,90 V256 H1379 V90Z";
   s += `<path d="${frame}" fill="${STEEL}" fill-rule="evenodd" stroke="${INK}" stroke-width="2.2" stroke-linejoin="round"/>` + flat("M1384,84 h2 v179 h-80 v-2 h78z M1313,87.6 h66 v2 h-66z", STEEL2) + flat("M1318,254 L1356,92 h14 L1332,254z", "#fff", 0.12);
   s += stroke("M1320,188 V226", 7, INK) + stroke("M1320,188 V226", 3.4, BRASS) + rect(1376, 104, 8, 12, STEEL2, { s: 1.6 }) + rect(1376, 228, 8, 12, STEEL2, { s: 1.6 });
-  return g("roomdoor", s);
+  return g("roomdoor", (v.empty ? rect(1305, 82, 12, 182, "#171026", { s: 1.6 }) : "") + ajar(v, s));
 }
 
 /** Laminated, so it's the law. */
-const wrap = () => g("wrap", at(1345, 151, rect(-31, -21, 62, 42, "#eaf4fa", { s: 2.2, x: 'rx="3"' }) + rect(-28, -18, 56, 36, "#fffdf4", { s: 0 }) + rect(-28, -18, 56, 5, TEAL, { s: 0 }) +
-  text("SOMEBODY", 0, -3.4, 8.2, "#2d2258", { align: "middle" }) + text("WAITING?", 0, 5.4, 8.2, "#2d2258", { align: "middle" }) + text("PLEASE WRAP UP.", 0, 14.4, 6.9, "#b3402e", { align: "middle", font: "soft" }) + stroke("M-24,18 L-10,-18 M18,18 L24,4", 2.4, "#fff", 0.7)));
+const wrap = (v: View) => v.empty && !v.over ? g("wrap", poly([[1379, 134], [1369, 130], [1369, 178], [1379, 174]], "#fffdf4", { s: 1.6 }) + stroke("M1371.4,146 l5,1 M1371.4,153 l5,.6 M1371.4,161 l5,-.4", 1.6, "#2d2258")) : g("wrap", ajar(v, at(1345, 151, rect(-31, -21, 62, 42, "#eaf4fa", { s: 2.2, x: 'rx="3"' }) + rect(-28, -18, 56, 36, "#fffdf4", { s: 0 }) + rect(-28, -18, 56, 5, TEAL, { s: 0 }) +
+  text("SOMEBODY", 0, -3.6, 7.4, "#2d2258", { align: "middle" }) + text("WAITING?", 0, 5, 7.4, "#2d2258", { align: "middle" }) + text("PLEASE WRAP UP.", 0, 14.2, 6.6, "#b3402e", { align: "middle", font: "soft" }) + stroke("M-25,-14.2 L-23,-17.4 M-20,-14.2 L-18,-17.4", 1.8, "#fff", 0.8))));
 
 /** For whoever's in charge. Still has the creases from the packet. */
 function vest(v: View): string {
@@ -298,9 +305,9 @@ function vest(v: View): string {
 const toggle = () => g("switch", rect(1398, 178, 18, 24, PAPER, { s: 2.2, x: 'rx="2"' }) + rect(1403.4, 183, 7.2, 14, "#d9cfe6", { s: 1.5 }) + rect(1403.4, 183, 7.2, 7, "#fff", { s: 1.5 }));
 
 export function draw(v: View): string {
-  let s = wall() + ceiling() + column(650) + column(1024) + rug(v);
+  let s = wall() + ceiling() + g("column", column(650) + column(1024)) + rug(v);
   s += stairs() + coffee() + helpdoor() + slots() + form() + booking() + desks() + poster();
-  s += g("warroom", inside(v) + (v.empty ? mess(v) : table(v) + clutter()) + front(v)) + sensor(v) + (v.empty ? "" : meeting()) + chair(v) + glare(v) + roomdoor(v) + wrap() + vest(v) + toggle();
+  s += g("warroom", inside(v) + (v.empty ? mess(v) : table(v) + clutter()) + front(v)) + sensor(v) + (v.empty ? "" : meeting() + (v.over ? `<rect x="1067" y="107" width="229" height="150" fill="#1b1138" opacity=".6"/>` : "")) + chair(v) + glare(v) + roomdoor(v) + wrap(v) + vest(v) + toggle();
   return s;
 }
 
@@ -309,7 +316,7 @@ export const light = (v: View): string =>
   // Hollow in the middle, so the people in there stay dark and everything out here doesn't.
   `<radialGradient id="secondBlaze"><stop offset="0" stop-color="#ff4a40" stop-opacity=".06"/><stop offset=".38" stop-color="#ff4a40" stop-opacity=".12"/><stop offset=".54" stop-color="#ff3b40" stop-opacity=".46"/><stop offset="1" stop-color="#ff3b4a" stop-opacity="0"/></radialGradient></defs>` +
   `<ellipse cx="${v.over ? 760 : 560}" cy="16" rx="${v.over ? 960 : 700}" ry="170" fill="url(#secondCool)"/><ellipse cx="276" cy="172" rx="60" ry="54" fill="url(#warm)" opacity=".7"/><ellipse cx="10" cy="262" rx="84" ry="52" fill="url(#warm)" opacity=".5"/>` +
-  (v.over ? "" : `<ellipse cx="1225" cy="168" rx="330" ry="196" fill="url(#secondBlaze)"/><ellipse cx="1190" cy="300" rx="300" ry="54" fill="url(#glow)" opacity=".7"/>`) + `<ellipse cx="1180" cy="84" rx="16" ry="12" fill="url(#green)"/>`;
+  (v.over ? "" : `<ellipse cx="1225" cy="168" rx="330" ry="196" fill="url(#secondBlaze)"/><ellipse cx="1190" cy="300" rx="300" ry="54" fill="url(#glow)" opacity=".7"/><ellipse cx="1180" cy="84" rx="16" ry="12" fill="url(#green)"/>`);
 
 export const fore = (): string =>
   `<defs><linearGradient id="secondDusk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1138" stop-opacity=".12"/><stop offset=".1" stop-color="#1b1138" stop-opacity="0"/><stop offset=".84" stop-color="#1b1138" stop-opacity="0"/><stop offset="1" stop-color="#1b1138" stop-opacity=".36"/></linearGradient><linearGradient id="secondWest" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2d2258" stop-opacity=".2"/><stop offset="1" stop-color="#2d2258" stop-opacity="0"/></linearGradient></defs><rect width="${W}" height="360" fill="url(#secondDusk)"/><rect width="420" height="360" fill="url(#secondWest)"/>`;
