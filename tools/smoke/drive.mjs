@@ -104,6 +104,10 @@ export async function open(browser, url, size = "desktop", extra = {}) {
       await page.waitForTimeout(40);
       return g.settle();
     },
+    /** Says goodbye, if there's anything left to talk about. */
+    async bye() {
+      if ((await g.see()).picking) await g.choose("Never mind");
+    },
     async type(line) {
       await page.fill("#line", line);
       await page.press("#line", "Enter");

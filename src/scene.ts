@@ -1,6 +1,6 @@
 // The stage: draws the room, walks Mel around it, and knows what you
 // tapped. Drawings are SVG, rasterised once per state, then composited.
-import type { Actor, Room, Stage, View } from "./types";
+import { GONE, type Actor, type Moment, type Outfit, type Room, type Stage, type View } from "./types";
 import { DEFS } from "./art/kit";
 import { GAITS, MEL_FRAMES, mel } from "./art/mel";
 
@@ -54,8 +54,9 @@ export class Scene {
   private vw = 640;
   private cam = 0;
   private panTo: number | null = null;
+  private tracking: (() => number) | null = null;
   private panning: { from: number; to: number; t0: number; ms: number; ok: () => void } | null = null;
-  private mel = { x: 0, y: 0, flip: false, tx: 0, ty: 0, speed: 0.2, pose: "", until: 0, hidden: false, worn: false };
+  private mel = { x: 0, y: 0, flip: false, tx: 0, ty: 0, speed: 0.2, pose: "", until: 0, hidden: false, fit: {} as Outfit };
   private arrive: ((ok: boolean) => void) | null = null;
   private cache = new Map<string, { v: HTMLCanvasElement | null; p: Promise<HTMLCanvasElement> }>();
   private shown: { bg?: HTMLCanvasElement; light?: HTMLCanvasElement; fore?: HTMLCanvasElement; mel: Record<string, HTMLCanvasElement> } = { mel: {} };
@@ -155,12 +156,18 @@ export class Scene {
     return this.get(`fo:${r.id}`, () => raster(r.fore?.(v) ?? "", this.whole(), Math.min(2, this.scale)));
   }
   private melFrame(name: string) {
-    const worn = this.mel.worn;
+    const fit = this.mel.fit;
     const { x, y, w, h, k } = MEL_BOX;
-    return this.get(`mel:${name}:${worn}`, () =>
-      raster(`<g transform="scale(${k})">${mel({ ...MEL_FRAMES[name], worn })}</g>`, [x, y, w, h], this.scale));
+    return this.get(`mel:${name}:${this.wearing()}`, () =>
+      raster(`<g transform="scale(${k})">${mel({ ...MEL_FRAMES[name], ...fit })}</g>`, [x, y, w, h], this.scale));
   }
+  private wearing = () => `${!!this.mel.fit.worn}${!!this.mel.fit.sticker}`;
+  private moment = (talking: boolean, asking = false): Moment => {
+    const m = this.mel;
+    return { talking, still: asking || this.still, asking, view: this.view, mel: { x: m.x, y: m.y, flip: m.flip, walking: Math.hypot(m.tx - m.x, m.ty - m.y) > 2 } };
+  };
   private actorFrame(a: Actor, name: string) {
+    if (a.id === "mel") return this.melFrame(name);
     return this.get(`ac:${this.room!.id}:${a.id}:${name}`, () => raster(a.frames[name] ?? "", a.box, this.scale));
   }
 
@@ -174,21 +181,25 @@ export class Scene {
     await this.buildHits();
   }
 
-  async setRoom(room: Room, view: View, worn: boolean, at: { x: number; y: number; flip: boolean }): Promise<void> {
+  async setRoom(room: Room, view: View, fit: Outfit, at: { x: number; y: number; flip: boolean }): Promise<void> {
     this.reel++;
     this.fadeTo = 1;
     if (this.room && !this.still) await this.sleep(260);
     this.arrive?.(false);
     this.arrive = null;
+    // Everybody who isn't in this one can go home.
+    if (this.room !== room) for (const k of [...this.cache.keys()]) if (k.startsWith("ac:") && !k.startsWith(`ac:${room.id}:`)) this.cache.delete(k);
     this.room = room;
+    room.reset?.();
     this.view = view;
     this.shown = { mel: {} };
     this.over = this.under = this.behind = null;
     this.offstage.clear();
     this.panTo = null;
+    this.tracking = null;
     this.panning?.ok();
     this.panning = null;
-    Object.assign(this.mel, { ...at, tx: at.x, ty: at.y, pose: "", hidden: false, worn });
+    Object.assign(this.mel, { ...at, tx: at.x, ty: at.y, pose: "", hidden: false, fit });
     this.actorHits.clear();
     this.fit();
     this.cam = this.clampCam(at.x - this.vw / 2);
@@ -197,10 +208,10 @@ export class Scene {
   }
 
   /** Things changed. Redraw, keeping the old picture until it's ready. */
-  setView(view: View, worn: boolean, gone: Set<string>): void {
+  setView(view: View, fit: Outfit, gone: Set<string>): void {
     this.gone = gone;
     this.view = view;
-    this.mel.worn = worn;
+    this.mel.fit = fit;
     if (!this.room) return;
     this.bg(); this.lightLayer();
     for (const f of Object.keys(MEL_FRAMES)) this.melFrame(f);
@@ -256,9 +267,10 @@ export class Scene {
     const now = performance.now();
     for (const a of [...(this.room?.actors ?? [])].reverse()) {
       if (this.gone.has(a.id) || this.offstage.has(a.id)) continue;
-      const p = a.play(now, { talking: false, still: this.still, view: this.view });
+      const p = a.play(now, this.moment(false));
       const c = this.actorHits.get(a.id);
-      const u = Math.floor(x - p.x - a.box[0]), v = Math.floor(y - p.y - a.box[1]);
+      if (p.x === GONE) continue;
+      const u = Math.floor((x - p.x) / (p.sx ?? 1) - a.box[0]), v = Math.floor(y - p.y - a.box[1]);
       if (c && u >= 0 && v >= 0 && u < c.width && v < c.height && c.data[(v * c.width + u) * 4 + 3]! > 120) return a.id;
     }
     return null;
@@ -292,9 +304,10 @@ export class Scene {
   /** The middle of a thing, in world units. */
   spot(id: string): { x: number; y: number } | null {
     if (id === "mel") return { x: this.mel.x, y: this.mel.y - 90 };
-    const a = this.room?.actors?.find((q) => q.id === id);
-    if (a) {
-      const p = a.play(performance.now(), { talking: false, still: true, view: this.view });
+    for (const a of this.room?.actors ?? []) {
+      if (a.id !== id) continue;
+      const p = a.play(performance.now(), this.moment(false, true));
+      if (p.x === GONE) continue;
       return { x: p.x + a.box[0] + a.box[2] / 2, y: p.y + a.box[1] + a.box[3] / 2 };
     }
     const h = this.hit;
@@ -436,6 +449,20 @@ export class Scene {
     else if (x > r - 46) this.panTo = this.clampCam(x + 90 - this.vw);
   }
 
+  /** The scene's over. The camera stays where it was left, until he walks. */
+  letGo(): void {
+    if (!this.tracking) return;
+    this.tracking = null;
+    this.panTo = this.cam;
+  }
+
+  /** Somebody's talking. If there's room for both of them, get both of them in. */
+  include(x: number): void {
+    if (this.panning || this.tracking || (x > this.cam + 56 && x < this.cam + this.vw - 56)) return;
+    const l = Math.min(x, this.mel.x) - 58, r = Math.max(x, this.mel.x) + 58;
+    if (r - l <= this.vw) this.panTo = this.clampCam((l + r - this.vw) / 2);
+  }
+
   key(k: string, down: boolean): void {
     if (down) this.keys.add(k);
     else this.keys.delete(k);
@@ -458,10 +485,30 @@ export class Scene {
       hide: (id, h) => void (h ? this.offstage.add(id) : this.offstage.delete(id)),
       pose: (n, ms) => this.pose(n, ms),
       melAt: () => ({ x: this.mel.x, y: this.mel.y }),
-      mel: (pose) => mel({ pose, worn: this.mel.worn, noShadow: true }),
+      mel: (pose) => mel({ pose, ...this.mel.fit, noShadow: true }),
       moveMel: (x, y) => Object.assign(this.mel, { x, y, tx: x, ty: y }),
+      walkMel: (x, y) => {
+        const cam = this.panTo;
+        const p = this.walkTo(x, y);
+        this.panTo = cam ?? this.cam;
+        return then(p.then(() => {}));
+      },
+      flipMel: (left) => (this.mel.flip = left),
+      still: this.still,
+      fade: (out) => {
+        this.fadeTo = out ? 1 : 0;
+        return then(this.sleep(this.still ? 0 : 260));
+      },
       wait: (ms) => then(this.sleep(ms)),
+      frame: (id, name) => {
+        const a = this.room?.actors?.find((a) => a.id === id && name in a.frames);
+        return a ? this.actorFrame(a, name) : null;
+      },
       art: (svg, box) => then(raster(svg, box, this.scale)),
+      follow: (where) => {
+        this.tracking = where;
+        this.panTo = this.cam;
+      },
       pan: (x, ms) => then(new Promise<void>((ok) => (this.panning = { from: this.cam, to: this.clampCam(x - this.vw / 2), t0: performance.now(), ms, ok }))),
     };
   }
@@ -516,9 +563,13 @@ export class Scene {
       this.cam = this.clampCam(p.from + (p.to - p.from) * e);
       if (k >= 1) {
         this.panning = null;
+        this.tracking = null;
         this.panTo = this.cam;
         p.ok();
       }
+    } else if (this.tracking) {
+      this.cam += (this.clampCam(this.tracking() - this.vw / 2) - this.cam) * (this.still ? 1 : 1 - Math.exp(-dt / 150));
+      this.panTo = this.cam;
     } else if (!this.press?.moved) {
       const want = this.clampCam(this.panTo ?? m.x - this.vw / 2);
       this.cam += (want - this.cam) * (this.still ? 1 : 1 - Math.exp(-dt / 180));
@@ -551,9 +602,15 @@ export class Scene {
     if (this.behind) this.behind.fn(c, Math.max(0, now - this.behind.t0));
     for (const a of room.actors ?? []) {
       if (this.gone.has(a.id) || this.offstage.has(a.id)) continue;
-      const p = a.play(now, { talking: this.talking === a.id, still: this.still, view: this.view });
-      const img = this.actorFrame(a, p.frame);
-      if (img) c.drawImage(img, p.x + a.box[0], p.y + a.box[1], a.box[2], a.box[3]);
+      const p = a.play(now, this.moment(this.talking === a.id));
+      const img = p.x === GONE ? null : this.actorFrame(a, p.frame);
+      if (!img) continue;
+      const sx = p.sx ?? 1;
+      c.save();
+      c.translate(p.x, p.y);
+      c.scale(sx, 1);
+      c.drawImage(img, a.box[0], a.box[1], a.box[2], a.box[3]);
+      c.restore();
     }
     if (this.under) this.under.fn(c, Math.max(0, now - this.under.t0));
     if (!this.mel.hidden) this.drawMel(now);
@@ -578,7 +635,7 @@ export class Scene {
     const blink = !this.still && now % 4300 > 4160;
     const gait = this.gait(), n = GAITS[gait].frames;
     const name = walking ? gait + (Math.round(this.stride * n) % n) : m.pose && now < m.until ? m.pose : blink ? "blink" : "idle";
-    const key = `${m.worn}`;
+    const key = this.wearing();
     const img = this.melFrame(name) ?? this.shown.mel[key] ?? Object.values(this.shown.mel)[0];
     if (!img) return;
     this.shown.mel[key] = img;

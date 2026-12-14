@@ -53,6 +53,7 @@ use: [{ do: [{ set: "taken" }, { give: "boat" }, { sfx: "paper" }, "You take the
 | `{ ask: [{ say, if, do }] }` | the player has to pick |
 | `{ check: [...] }` | decide now, with what's just changed |
 | `{ doc }` | hold up a piece of paper |
+| `{ card: { title, text, button } }` | a card between two acts |
 | `{ sfx }` `{ wait }` `{ pose }` `{ walk }` | timing |
 | `{ scene: "name" }` | a cutscene from the room's `scenes` |
 | `{ die: "id" }` | one of `DEATHS` |
@@ -63,9 +64,41 @@ change the picture first, or after it to change it as it's said.
 
 Other parts of a thing: `with` (an item used on it, `"*"` catches the rest),
 `topics` (conversation, offered after `talk`), `stand` (where Mel stands, so he
-isn't in front of what he's looking at, or what's about to change), `hand` (what
+isn't in front of what he's looking at, or what's about to change. Never in
+front of a person: they talk from behind his head), `hand` (what
 the Use button says, or a list if it changes),
 `also` (other words for people who type).
+
+Flags belong to the whole game, not the room. Two rooms both had a `door_open`
+once, and the second door started out unlocked. `grep` before you name one.
+
+A script can't contain itself. If a conversation goes around, build it out of a
+function that leaves out what's been said (`who` in `lobby.ts`, `diagnose` in
+`desk.ts`).
+
+## Things that move
+
+An `actor` is a set of frames and a `play(t, s)` that says which frame, where,
+and which way round (`sx: -1` flips it, `x: GONE` puts it away). `s` has the
+`view`, where Mel is, `talking`, and `still` for people who've asked for less
+motion: with `still` on, put everything where it would've ended up.
+
+- Two actors can share an id. The line on the second floor is eleven of them.
+- The scene also calls `play` to ask where something is. `s.asking` is set then.
+  If `play` keeps its own state, don't move anything.
+- An actor called `"mel"` borrows Mel's frames. That's how he gets into a
+  revolving door. It doesn't need an entry in `things`.
+- State outside the room object has to be put back by the room's `reset()`. It
+  runs every time the room's set up.
+- `music` can be a list with `if`s, like everything else.
+
+Scenes get a `Stage`. `walkMel`, `flipMel`, `pan`, `fade`, `art` and `over` do
+what they say. `follow(() => x)` keeps the camera on somebody who's moving, until
+the scene ends. When somebody talks, the camera gets them both in by itself if
+there's room. If there isn't, and it matters, write a scene with a `pan`.
+
+Long walks go wrong on slow phones. Never wait a fixed time for somebody to get
+there: wait for the walk (`walkers.ts`, `cue`).
 
 ## Drawing
 

@@ -59,7 +59,9 @@ the joke and never winks.
 |---|---|
 | `src/rooms/*.ts` | One room: what's in it, what it says, what it changes, how it's drawn |
 | `src/story.ts` | Pockets, people, deaths, hints, fallback lines |
-| `src/art/` | `kit` (the pen), `mel`, `cast` (everybody else), `title` |
+| `src/rooms/*.art.ts` | That room's drawing, when it's big enough to live by itself |
+| `src/rooms/walkers.ts` `hq.ts` | The two people who walk around, and what the lobby and out front share |
+| `src/art/` | `kit` (the pen), `mel`, `cast` (the town), `crew` and `staff` (headquarters), `title` |
 | `src/engine.ts` | Runs the scripts. Knows nothing about any room |
 | `src/scene.ts` | Draws, walks, and works out what you tapped |
 | `src/ui.ts` `audio.ts` `parser.ts` `save.ts` | Words and buttons, sound, typing, saving |
@@ -73,6 +75,7 @@ npm run dev        play it
 npm run check      types
 npm run content    every line and id, no browser (--print lists the lines)
 npm run smoke      the lot: content, full playthroughs, every death, phones
+npm run smoke -- die     only the parts with "die" in the name
 npm run look -- out.png 640 360 "office.draw({})" 2     see a drawing
 npm run build      dist/
 npm run single     dist/outage-quest.html, the whole game in one file
@@ -99,3 +102,6 @@ jokes. Don't build on it.
 | Dec 2026 | Three acts, about 15 rooms, about 90 minutes | Claude |
 | Dec 2026 | No headphones on Mel. Shirt, tie, pajamas, mug | Nate spotted it |
 | Dec 2026 | Points are help desk tickets, with a list that jokes about the closed ones and gives a clue for the open ones | Claude |
+| Dec 2026 | Act 2 is four places, not six rooms. One puzzle runs through all of them | Claude |
+| Dec 2026 | Merle asks before he drives off, and there's a card between the acts. There's no going back to town | Claude |
+| Dec 2026 | An old save carries on. If you'd finished the first part, you're standing by the truck | Claude |

@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
-const SFX = "step beep zap clunk paper off on good bad think unlock ticket whoosh thud pump engine pop die done".split(" ");
+const SFX = "step beep zap clunk paper off on good bad think unlock ticket whoosh thud pump engine pop die done plug snap".split(" ");
 const MAX_WORDS = 42;
 
 export async function content() {
@@ -56,6 +56,7 @@ export async function check(say) {
         if (s.sfx && !SFX.includes(s.sfx)) bad.push(`${where}: no such sound "${s.sfx}"`);
         if (s.scene && !room?.scenes?.[s.scene]) bad.push(`${where}: no such scene "${s.scene}"`);
         if (s.doc) [s.doc.title, ...s.doc.lines, s.doc.foot].forEach((t) => t && page(t, where));
+        if (s.card) [s.card.title, s.card.text, s.card.button].forEach((t) => page(t, where));
         if (s.ask) choices(s.ask, where, room);
         if (s.check) reply(s.check, where, room);
       }
@@ -83,7 +84,7 @@ export async function check(say) {
     for (const w of Object.values(room.ways ?? {})) if (!room.things[w]) bad.push(`${rid}.ways: no such thing "${w}"`);
     // Everything in the script is somewhere in the picture, and the reverse.
     const flags = Object.keys(room.view);
-    const drawn = new Set((room.actors ?? []).map((a) => a.id));
+    const drawn = new Set((room.actors ?? []).map((a) => a.id).filter((a) => a !== "mel"));
     for (const v of [{}, Object.fromEntries(flags.map((f) => [f, true])), ...flags.map((f) => ({ [f]: true }))])
       for (const [, id] of room.draw(v).matchAll(/<g id="([^"]+)"/g)) drawn.add(id.split("~")[0]);
     for (const id of drawn) if (!room.things[id]) bad.push(`${rid}: "${id}" is drawn but says nothing`);
@@ -102,11 +103,13 @@ export async function check(say) {
     }
   }
   for (const [id, i] of Object.entries(ITEMS)) (reply(i.look, `item.${id}`), reply(i.held, `item.${id}.held`), reply(i.lick, `item.${id}.lick`), reply(i.miss, `item.${id}.miss`));
-  for (const [i, r] of Object.entries(MEL.with ?? {})) reply(r, `mel.with.${i}`);
+  // He goes everywhere, so he can use any room's scenes. Where there isn't one, it's skipped.
+  const anywhere = { scenes: Object.assign({}, ...Object.values(ROOMS).map((r) => r.scenes)) };
+  for (const [i, r] of Object.entries(MEL.with ?? {})) reply(r, `mel.with.${i}`, anywhere);
   for (const v of ["look", "use", "talk", "lick"]) reply(MEL[v], `mel.${v}`);
   for (const [id, d] of Object.entries(DEATHS)) [d.title, d.text, d.button, d.hint].forEach((t) => page(t, `death.${id}`));
   for (const [id, t] of Object.entries(TICKETS)) [t.title, t.fix, t.hint].forEach((l) => page(l, `ticket.${id}`));
-  HINTS.forEach((h, i) => (cond(h.if, `hint.${i}`), h.say.forEach((t) => page(t, `hint.${i}`))));
+  HINTS.forEach((h, i) => (cond(h.if, `hint.${i}`), h.room && !ROOMS[h.room] && bad.push(`hint.${i}: no such room "${h.room}"`), h.say.forEach((t) => page(t, `hint.${i}`))));
   for (const [k, t] of [...Object.entries(SAYINGS), ...Object.entries(DEFAULTS).flatMap(([k, l]) => l.map((t) => [k, t])), ...LOST.map((t) => ["lost", t]), ["end", END.text]]) page(t, k);
 
   for (const f of uses.need) if (!uses.set.has(f)) bad.push(`flag "${f}" is checked but never set`);

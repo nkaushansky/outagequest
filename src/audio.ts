@@ -28,6 +28,35 @@ const TUNES: Record<string, Tune> = {
     ["stab", 0.1, "r:1 F3+A3+C4:.3 r:1.7 F3+A3+C4:.3 r:1.7 G3+Bb3+D4:.3 r:1.7 G3+Bb3+D4:.3 r:1.7 G3+Bb3+E4:.3 r:1.7 G3+Bb3+E4:.3 r:1.7 F3+A3+C4:.3 r:1.7 F3+A3+C4:.3 r:1.7 F3+A3+C4:.3 r:1.7 F3+A3+C4:.3 r:1.7 F3+Bb3+D4:.3 r:1.7 F3+Bb3+D4:.3 r:1.7 G3+Bb3+E4:.3 r:1.7 G3+Bb3+E4:.3 r:1.7 F3+A3+C4:.3 r:2.7"],
     ["whistle", 0.2, "C5:.5 A4:.5 F4:1 A4:.5 C5:.5 r:1 D5:.5 C5:.5 Bb4:1 G4:1 r:1 Bb4:.5 A4:.5 G4:.5 F4:.5 E4:1 G4:1 A4:1.5 G4:.5 F4:1 r:1 C5:.5 A4:.5 F4:1 A4:.5 C5:.5 r:1 F5:1 D5:.5 Bb4:.5 D5:1 r:1 C5:.5 A4:.5 G4:.5 A4:.5 Bb4:.5 G4:.5 E4:1 F4:2 r:2 r:32"],
   ] },
+  // Somebody paid for this to be tasteful.
+  front: { bpm: 100, swing: 0, parts: [
+    ["bass", 0.42, "F2:1.5 F2:.5 C3:2 F2:1.5 F2:.5 A2:2 Bb2:1.5 Bb2:.5 F3:2 Bb2:1.5 Bb2:.5 D3:2 C3:1.5 C3:.5 G2:2 C3:1.5 C3:.5 E3:2 F2:1.5 F2:.5 C3:2 F2:1 C3:1 F2:2"],
+    ["stab", 0.1, "r:1 F3+A3+C4:.3 r:1.7 F3+A3+C4:.3 r:.7 r:1 F3+A3+C4:.3 r:1.7 F3+A3+C4:.3 r:.7 r:1 F3+Bb3+D4:.3 r:1.7 F3+Bb3+D4:.3 r:.7 r:1 F3+Bb3+D4:.3 r:1.7 F3+Bb3+D4:.3 r:.7 r:1 G3+Bb3+E4:.3 r:1.7 G3+Bb3+E4:.3 r:.7 r:1 G3+Bb3+E4:.3 r:1.7 G3+Bb3+E4:.3 r:.7 r:1 F3+A3+C4:.3 r:1.7 F3+A3+C4:.3 r:.7 r:1 F3+A3+C4:.3 r:1.7 F3+A3+C4:.3 r:.7"],
+    ["whistle", 0.17, "C5:1.5 F5:.5 A5:2 r:1 G5:.5 F5:.5 C5:2 D5:1.5 F5:.5 Bb5:2 r:1 A5:.5 G5:.5 F5:2 E5:1.5 G5:.5 C5:2 r:1 D5:.5 E5:.5 G5:2 F5:3 r:5 r:32"],
+  ] },
+  // The same tune, in an elevator. It's been stuck in there a while.
+  lobby: { bpm: 96, swing: 0, parts: [
+    ["bass", 0.36, "F2:1.5 C3:.5 F2:2 F2:1.5 C3:.5 F2:2 G2:1.5 D3:.5 G2:2 C2:1.5 G2:.5 C3:2 F2:1.5 C3:.5 F2:2 A2:1.5 E3:.5 A2:2 Bb2:1.5 F3:.5 C3:2 F2:1.5 C3:.5 F2:2"],
+    ["stab", 0.09, "r:1 A3+C4+E4:.4 r:1.1 A3+C4+E4:.4 r:1.1 r:1 A3+C4+E4:.4 r:1.1 A3+C4+E4:.4 r:1.1 r:1 G3+Bb3+D4:.4 r:1.1 G3+Bb3+D4:.4 r:1.1 r:1 G3+Bb3+E4:.4 r:1.1 G3+Bb3+E4:.4 r:1.1 r:1 A3+C4+E4:.4 r:1.1 A3+C4+E4:.4 r:1.1 r:1 A3+C4+G4:.4 r:1.1 A3+C4+G4:.4 r:1.1 r:1 F3+Bb3+D4:.4 r:1.1 F3+Bb3+D4:.4 r:1.1 r:1 F3+A3+C4:.4 r:1.1 F3+A3+C4:.4 r:1.1"],
+    ["bell", 0.17, "A4:1 C5:.5 E5:1 D#5:.5 E5:1 C5:1 A4:1 r:2 A4:.5 Bb4:.5 C5:1 D5:.5 F5:1 E5:.5 D5:1 Bb4:1 G4:1 r:1 A4:1 C5:.5 E5:1 D#5:.5 E5:1 G5:1 E5:.5 C5:.5 A4:1 r:1 F5:.5 E5:.5 D5:.5 C5:.5 Bb4:1 G4:1 A4:2 r:2 r:32"],
+  ] },
+  // Everybody's waiting for the next bar.
+  upstairs: { bpm: 88, swing: 0.1, parts: [
+    ["bass", 0.3, "D2:4 A2:4 F2:4 C3:4 G2:4 D3:4 A2:4 E2:4"],
+    ["stab", 0.07, "A3+D4:.3 r:.7 A3+D4:.3 r:.7 A3+D4:.3 r:.7 A3+D4:.3 r:.7 A3+D4:.3 r:.7 A3+D4:.3 r:.7 A3+D4:.3 r:.7 A3+D4:.3 r:.7 A3+C4:.3 r:.7 A3+C4:.3 r:.7 A3+C4:.3 r:.7 A3+C4:.3 r:.7 A3+C4:.3 r:.7 A3+C4:.3 r:.7 A3+C4:.3 r:.7 A3+C4:.3 r:.7 Bb3+D4:.3 r:.7 Bb3+D4:.3 r:.7 Bb3+D4:.3 r:.7 Bb3+D4:.3 r:.7 Bb3+D4:.3 r:.7 Bb3+D4:.3 r:.7 Bb3+D4:.3 r:.7 Bb3+D4:.3 r:.7 G3+C#4:.3 r:.7 G3+C#4:.3 r:.7 G3+C#4:.3 r:.7 G3+C#4:.3 r:.7 G3+C#4:.3 r:.7 G3+C#4:.3 r:.7 G3+C#4:.3 r:.7 G3+C#4:.3 r:.7"],
+    ["bell", 0.16, "r:2 A4:.5 r:.5 A4:1 r:6 r:2 C5:.5 r:.5 A4:1 r:2 r:2 D5:.5 r:.5 Bb4:1 r:6 r:2 E5:1 C#5:1 r:2"],
+  ] },
+  // Round and round. Nobody's stopping it.
+  carousel: { bpm: 168, swing: 0, parts: [
+    ["bass", 0.42, "D2:3 A2:3 F2:3 A2:3 G2:3 D3:3 A2:3 E2:3 D2:3 A2:3 F2:3 C3:3 G2:3 A2:3 D2:3 A2:3"],
+    ["stab", 0.13, "r:1 F3+A3+D4:.4 r:.6 F3+A3+D4:.4 r:.6 r:1 F3+A3+D4:.4 r:.6 F3+A3+D4:.4 r:.6 r:1 F3+A3+C4:.4 r:.6 F3+A3+C4:.4 r:.6 r:1 F3+A3+D4:.4 r:.6 F3+A3+D4:.4 r:.6 r:1 G3+Bb3+D4:.4 r:.6 G3+Bb3+D4:.4 r:.6 r:1 G3+Bb3+D4:.4 r:.6 G3+Bb3+D4:.4 r:.6 r:1 G3+C#4+E4:.4 r:.6 G3+C#4+E4:.4 r:.6 r:1 G3+C#4+E4:.4 r:.6 G3+C#4+E4:.4 r:.6 r:1 F3+A3+D4:.4 r:.6 F3+A3+D4:.4 r:.6 r:1 F3+A3+D4:.4 r:.6 F3+A3+D4:.4 r:.6 r:1 F3+A3+C4:.4 r:.6 F3+A3+C4:.4 r:.6 r:1 F3+A3+C4:.4 r:.6 F3+A3+C4:.4 r:.6 r:1 G3+Bb3+D4:.4 r:.6 G3+Bb3+D4:.4 r:.6 r:1 G3+C#4+E4:.4 r:.6 G3+C#4+E4:.4 r:.6 r:1 F3+A3+D4:.4 r:.6 F3+A3+D4:.4 r:.6 r:1 F3+A3+D4:.4 r:.6 F3+A3+D4:.4 r:.6"],
+    ["whistle", 0.17, "D5:1 F5:1 A5:1 G#5:1 A5:1 F5:1 C5:1 F5:1 A5:1 F5:2 D5:1 D5:1 G5:1 Bb5:1 A5:1 Bb5:1 G5:1 E5:1 G5:1 C#5:1 A4:2 r:1 D5:1 F5:1 A5:1 G#5:1 A5:1 F5:1 C5:1 F5:1 A5:1 C6:2 A5:1 Bb5:1 A5:1 G5:1 E5:1 F5:1 C#5:1 D5:3 r:3"],
+  ] },
+  // Two people, one heater.
+  warm: { bpm: 76, swing: 0.1, parts: [
+    ["bass", 0.28, "F2:2 C3:2 D3:2 A2:2 Bb2:2 F2:2 C3:2 C2:2 F2:2 C3:2 D3:2 A2:2 G2:2 C3:2 F2:4"],
+    ["bell", 0.2, "r:1 A4:.5 C5:.5 F5:2 r:1 F5:.5 E5:.5 D5:1 C5:1 r:1 D5:.5 F5:.5 D5:1 C5:1 Bb4:2 G4:2 r:1 A4:.5 C5:.5 F5:2 r:1 A5:.5 G5:.5 F5:1 D5:1 Bb4:1 D5:1 C5:1 E4:1 F4:4"],
+  ] },
 };
 
 const SEMI: Record<string, number> = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
@@ -223,6 +252,8 @@ export class Sound {
       case "think": for (let i = 0; i < 4; i++) tone("sine", 700 + (i % 2) * 180, 700 + (i % 2) * 180, 0.09, 0.09, i * 0.17); return;
       case "unlock": tone("triangle", 220, 90, 0.1, 0.4); tone("sine", 523, 523, 0.16, 0.14, 0.12); tone("sine", 659, 659, 0.16, 0.14, 0.24); return tone("sine", 784, 784, 0.4, 0.14, 0.36);
       case "ticket": tone("sine", 1175, 1175, 0.09, 0.1); return tone("sine", 1568, 1568, 0.22, 0.1, 0.08);
+      case "plug": noise(0.05, 2400, 900, 0.3); tone("triangle", 190, 90, 0.1, 0.4); return tone("sine", 330, 660, 0.16, 0.12, 0.1);
+      case "snap": noise(0.34, 900, 5200, 0.42); tone("triangle", 260, 70, 0.12, 0.5, 0.3); return noise(0.07, 2600, 500, 0.5, 0.3);
       case "whoosh": noise(1.1, 300, 2400, 0.5); return tone("sawtooth", 90, 50, 1.1, 0.2);
       case "thud": tone("sine", 130, 40, 0.3, 0.6); return noise(0.1, 700, 200, 0.3);
       case "pump": for (let i = 0; i < 5; i++) noise(0.14, 260, 180, 0.6, i * 0.22); return tone("sine", 1318, 1318, 0.5, 0.16, 1.15);

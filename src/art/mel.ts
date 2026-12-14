@@ -3,7 +3,7 @@
 import { INK, circ, mug, path } from "./kit";
 
 export interface MelPose {
-  pose?: "phone" | "reach" | "up";
+  pose?: "phone" | "reach" | "up" | "sit";
   /** 0..1 through the walk cycle. */
   walk?: number;
   /** Late for something. Both feet leave the floor now and then. */
@@ -13,6 +13,8 @@ export interface MelPose {
   blink?: boolean;
   /** Wearing the hoodie. */
   worn?: boolean;
+  /** Here to see somebody. */
+  sticker?: boolean;
 }
 
 /** His two speeds. A planted foot goes from `s` ahead of him to `s` behind,
@@ -22,7 +24,7 @@ export const GAITS = { walk: gait(27, 0.5, 12), trot: gait(31, 0.375, 8) };
 
 /** The frames the engine plays. Adding one here is all it takes. */
 export const MEL_FRAMES: Record<string, MelPose> = {
-  idle: {}, blink: { blink: true }, phone: { pose: "phone" }, reach: { pose: "reach" }, up: { pose: "up" },
+  idle: {}, blink: { blink: true }, phone: { pose: "phone" }, reach: { pose: "reach" }, up: { pose: "up" }, sit: { pose: "sit", noShadow: true },
   ...Object.fromEntries(Array.from({ length: GAITS.walk.frames }, (_, i) => ["walk" + i, { walk: i / GAITS.walk.frames }])),
   ...Object.fromEntries(Array.from({ length: GAITS.trot.frames }, (_, i) => ["trot" + i, { walk: i / GAITS.trot.frames, trot: true }])),
 };
@@ -47,7 +49,7 @@ function body(o: MelPose): string {
   // posable pajama legs + slippers
   const w=o.walk, tr=!!o.trot;
   // how far the hips drop when the legs are apart, and the bounce when he's late
-  const dip=w==null?0:tr?3-Math.abs(Math.sin((w-GAITS.trot.duty/2)*Math.PI*2))*7:4.5*Math.cos(w*Math.PI*2)**2;
+  const sat=o.pose==='sit',dip=sat?21:w==null?0:tr?3-Math.abs(Math.sin((w-GAITS.trot.duty/2)*Math.PI*2))*7:4.5*Math.cos(w*Math.PI*2)**2;
   const leg=(hip: number,f: {x: number;up: number;tilt: number},dark: boolean)=>{
     // the slipper rolls over its heel, then its toe; the leg reaches for the ankle
     const a=f.tilt*Math.PI/180,[cx,cy]=f.tilt>0?[14,7]:[-13,7];
@@ -56,7 +58,15 @@ function body(o: MelPose): string {
     return `<g transform="translate(${hip},${hy.toFixed(1)}) rotate(${(Math.atan2(hip-x,y-hy)*180/Math.PI).toFixed(1)})">`+path(d,'url(#plaid)',{s:2.6})+(dark?`<path d="${d}" fill="#2a0d2a" opacity=".3"/>`:'')+`</g>`+
       `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)}) rotate(${f.tilt.toFixed(1)}) translate(0,-52)">`+path('M-13,59 q-1,-9 10,-9 q13,0 17,4 q2,6 -3,7 q-13,2 -24,-2','#7a63c9',{s:2.4})+circ(11,52,3.2,'#f0e6ff',{s:1.3})+`</g>`;
   };
-  if(w==null)t+=leg(9,{x:10.8,up:0,tilt:-2},true)+leg(-9,{x:-11.7,up:0,tilt:3},false);
+  // sat down, seen from the front: knees first
+  const knee=(x: number,dark: boolean)=>{
+    const d=`M${x-10},-43 Q${x-11},-50 ${x-6},-50 H${x+6} Q${x+11},-50 ${x+10},-43 L${x+9},-4 Q${x},0 ${x-9},-4Z`;
+    return path(d,'url(#plaid)',{s:2.6})+(dark?`<path d="${d}" fill="#2a0d2a" opacity=".3"/>`:'')+`<path d="M${x-8},-30 q8,4 16,0" fill="none" stroke="#2a0d2a" stroke-width="2" stroke-linecap="round" opacity=".6"/>`+
+      `<g transform="translate(${x+1},-52)">`+path('M-13,59 q-1,-9 10,-9 q13,0 17,4 q2,6 -3,7 q-13,2 -24,-2','#7a63c9',{s:2.4})+circ(11,52,3.2,'#f0e6ff',{s:1.3})+`</g>`;
+  };
+  let lap='';
+  if(sat)lap=knee(13,true)+knee(-13,false);
+  else if(w==null)t+=leg(9,{x:10.8,up:0,tilt:-2},true)+leg(-9,{x:-11.7,up:0,tilt:3},false);
   else t+=leg(4,(f=>({...f,x:f.x+4}))(foot((w+.5)%1,tr)),true)+leg(-4,(f=>({...f,x:f.x-4}))(foot(w,tr)),false);
   t+=`<g transform="translate(0,${dip.toFixed(1)})${tr?' rotate(4 0 -60)':''}">`;
   // the hood, down, bunched up behind his neck
@@ -76,6 +86,8 @@ function body(o: MelPose): string {
     t+=path('M-10,-95 v9 M12,-95 v9','none',{s:3.4})+path('M-10,-95 v8 M12,-95 v8','none',{s:1.5,sc:'#fff6ea'});
     t+=path('M-22,-63 v-8.5 l3.2,2.8 h4.4 l3.2,-2.8 v8.5 q-5.4,4.8 -10.8,0z','#ffd166',{s:1.4})+`<circle cx="-18.8" cy="-64.8" r="1" fill="${INK}"/><circle cx="-14.4" cy="-64.8" r="1" fill="${INK}"/>`;
   }
+  // VISITOR. Too small to read from here, which is how it's worked out so far.
+  if(o.sticker)t+=`<g transform="translate(15.5,-87) rotate(-5)">`+path('M-8,-6.5 h16 v13 h-16z','#fff',{s:1.7})+path('M-8,-6.5 h16 v4.6 h-16z','#3f7fd0',{s:1.2})+path('M-4.8,1.4 h9.6 M-4.8,4 h6','none',{s:1.1,sc:'#57506e'})+'</g>';
   t+=`<g transform="translate(-47,-64) rotate(-6)">${mug(4,4,'#ffd166',1.05,'<path d="M-2,-7 l1.6,-2 3,0 1.4,2 -3,4z" fill="#d8413a"/>')}</g>`;
   t+=path('M-20,-106 Q-34,-96 -35,-80 Q-31,-72 -23,-76 Q-21,-85 -14,-92',SL,{s:2.6});
   t+=path('M-34,-79 q-4,4 -3,9 q1,6 7,6 q8,0 8,-8 l-1,-5 q-6,3 -11,-2z','#f2b58c',{s:2.2})+path('M-37,-73 q4,1.5 7,0 M-36,-68.5 q4,1 6.5,-.5','none',{s:1.6});
@@ -104,7 +116,7 @@ function body(o: MelPose): string {
   t+=path('M-17,-160 q7,-5 14,-1 M5,-162 q8,-3 14,3','none',{s:3.2,sc:hair});
   t+=path('M0,-143 q6,4 0,7','none',{s:2,sc:'#a65d40'})+path('M-6,-129 q4,-3 7,0 t8,-1','none',{s:2.4});
   t+='</g></g>';
-  return t;
+  return t+lap;
 }
 
 /** What the battery backup sees. */

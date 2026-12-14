@@ -4,6 +4,7 @@
 //   5. saves and comes back   6. plays on a phone, both ways up
 //   7. tries every verb on every thing
 //   8. does the things people do by accident
+// npm run smoke -- "play"    only the parts with that in the name
 import { build, preview } from "vite";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -76,9 +77,71 @@ async function ad(g) {
   const r = await g.use("banner", "frame");
   ok(has(r, "THANK YOU FOR YOUR ATTENTION"), "the pump is satisfied");
 }
+/** Off to work. There's a card in between. */
+async function ride(g) {
+  ok((await g.act("truck", "use")).picking, "Merle asks first");
+  await g.choose("That's everything");
+  ok(!!(await g.see()).card, "there's a card between the acts");
+  await g.page.click(".card .go");
+  const r = await g.settle();
+  ok(r.room === "front", "out front at headquarters");
+}
+/** Put him down at headquarters, as if he'd done everything before it. */
+async function skip(g, room, flags = [], items = [], x) {
+  await g.page.evaluate(async ([room, flags, items, x]) => {
+    const s = oq.state;
+    oq.begin();
+    oq.ui.hide();
+    oq.ui.unpick();
+    s.flags = new Set(["intro", "street_seen", "ticket_read", "ticket_taken", "pumped", "hq_seen", "lobby_seen", "two_seen", "desk_seen", "goal_seen", "mel_inside", "visitor", "sticker_on", ...flags]);
+    s.items = ["ticket", ...items];
+    s.room = room;
+    const at = oq.room.start;
+    s.at = { x: x ?? at.x, y: at.y, flip: false };
+    await oq.show();
+    oq.finish(oq.begin());
+  }, [room, flags, items, x]);
+  await g.page.waitForTimeout(300);
+}
+async function signIn(g) {
+  await g.act("clipboard", "use");
+  await g.choose("Mel");
+  const r = await g.act("swing", "use");
+  ok(r.room === "lobby", "signed in, and in the lobby");
+}
+/** Everything in headquarters that has to happen, and nothing that doesn't. */
+async function heist(g) {
+  ok(has(await g.act("outlet", "use"), "ficus"), "the first try gets as far as the ficus");
+  await g.act("elevator", "talk");
+  await g.choose("red light");
+  await g.bye();
+  ok(has(await g.act("outlet", "use"), "podium"), "the second gets as far as the podium");
+  ok((await g.act("stairs", "use")).room === "second", "up on two");
+  await g.act("rack", "use");
+  const six = await g.act("stairs", "use");
+  ok(six.room === "second" && six.items.includes("rack"), "nobody takes a line down the stairs");
+  ok((await g.use("rack", "warroom")).flags.includes("wall_dark"), "the meeting wraps up");
+  ok((await g.act("helpdoor", "use")).room === "helpdesk", "at the help desk");
+  await g.act("myphone", "use");
+  await g.choose("Help desk.");
+  ok((await g.choose("off and on")).flags.includes("is_it"), "he's IT");
+  ok((await g.act("envelope", "use")).items.includes("key"), "and he's got the key");
+  await g.act("door", "use");
+  ok((await g.act("stairs", "use")).room === "lobby", "back down");
+  await g.act("outlet", "use");
+  ok((await g.act("taillights", "use")).flags.includes("brake_on"), "there's a light out front");
+  ok(has(await g.act("outlet", "use"), "polite in"), "the last try but one");
+  ok((await g.act("doorsign", "use")).items.includes("sign"), "takes the sign down");
+  await g.use("sign", "swing");
+  ok((await g.act("outlet", "use")).flags.includes("looped"), "and round they go");
+  await g.act("banner", "use");
+}
 const ending = async (g) => {
-  await g.act("truck", "use");
-  for (let i = 0; i < 60 && !(await g.see()).card; i++) await g.page.waitForTimeout(150);
+  const r = await g.act("basement", "use");
+  ok(r.picks.length === 3, "Loretta wants to know who he is");
+  await g.choose("I'm Mel");
+  await g.choose("I'm IT");
+  await g.choose("ticket");
   ok((await g.page.textContent(".card h2")) === m.END.title, "reaches the ending");
 };
 
@@ -128,12 +191,48 @@ await part("play: every ticket", "desktop", {}, async (g) => {
   await g.act("craig", "talk");
   await g.choose("You're running.");
   await ad(g);
+  await g.act("truck", "use");
+  await g.choose("Give me a minute");
+  ok((await g.see()).room === "street", "he can have a minute");
+  await ride(g);
+
+  ok(has(await g.act("swing", "use"), "Badge."), "no badge, no entry");
+  await g.act("intercom", "talk");
+  await g.choose("I'm Mel.");
+  await g.choose("Never mind");
+  await g.act("clipboard", "use");
+  ok(has(await g.choose("Walt"), "signed out"), "you can't visit somebody who's left");
+  await signIn(g);
+  await g.act("swing", "use");
+  await g.use("sticker", "dog");
+  await g.act("swing", "use");
+  ok((await g.use("ticket", "brayden")).tickets.includes("press"), "the ticket gets on television");
+  await heist(g);
+
+  await g.act("cups");
+  await g.act("loretta", "talk");
+  await g.choose("coffee for");
+  await g.choose("at the beach");
+  await g.bye();
+  await g.act("cups", "use");
+  await g.use("coffee", "ficus");
+  await g.act("stairs", "use");
+  await g.act("form");
+  await g.act("vest", "use");
+  await g.use("vest", "rack");
+  await g.act("helpdoor", "use");
+  await g.act("noreen", "talk");
+  await g.choose("You closed my ticket");
+  await g.bye();
+  await g.act("door", "use");
+  await g.act("stairs", "use");
   const s = await g.see();
-  ok(s.tickets.length === tickets, `all ${tickets} tickets can be closed in one game`, `got ${s.tickets.length}: ${s.tickets}`);
+  const left = Object.keys(m.TICKETS).filter((t) => !s.tickets.includes(t));
+  ok(left.join() === "basement", `${tickets} tickets, and only the last door's left`, left.join());
   await ending(g);
   await g.page.click(".card .go");
   await g.page.waitForTimeout(600);
-  ok((await g.see()).room === "street", "can go back and look around");
+  ok((await g.see()).room === "lobby", "can go back and look around");
 });
 
 await part("die: every way", "desktop", {}, async (g) => {
@@ -161,6 +260,32 @@ await part("die: every way", "desktop", {}, async (g) => {
   for (let i = 0; i < 6; i++) await g.act("tv");
   await wake("tv");
   ok(!(await g.act("tv")).card, "the television stops being fatal");
+  await skip(g, "front");
+  await g.act("bolt", "use");
+  await wake("bolt");
+  await skip(g, "lobby");
+  await g.act("elevator", "use");
+  await g.act("elevator", "use");
+  await g.choose("Climb down");
+  await wake("shaft");
+  await g.act("banner", "use");
+  await g.act("banner", "use");
+  await wake("air");
+  ok(!(await g.act("banner", "use")).card, "he's learned about the banner");
+  await skip(g, "lobby", ["looped", "brake_on", "alarm_off", "room_empty", "wall_dark", "sign_taken", "sign_swing"]);
+  await g.act("revolving", "use");
+  await wake("cycle");
+  await skip(g, "second");
+  await g.act("chair", "use");
+  await g.act("chair", "use");
+  await wake("recurring");
+  await g.act("vest", "use");
+  await g.use("vest", "mel");
+  await wake("vest");
+  await skip(g, "helpdesk");
+  await g.act("chair", "use");
+  await g.act("chair", "use");
+  await wake("noshow");
   ok((await g.see()).deaths.length === Object.keys(m.DEATHS).length, "all of them count");
 });
 
@@ -189,6 +314,38 @@ await part("type: the whole thing", "desktop", {}, async (g) => {
   await g.type("put boat in frame");
   await g.type("put tag in frame");
   ok(has(await g.type("hang last day on pump"), "THANK YOU"), "the pump is satisfied");
+  await g.type("get in truck");
+  await g.choose("That's everything");
+  await g.page.click(".card .go");
+  await g.settle();
+  await g.type("sign the visitors book");
+  ok((await g.choose("Mel")).flags.includes("visitor"), "signed in");
+  ok((await g.type("go in")).room === "lobby", "in the lobby");
+  ok(has(await g.type("unplug the cord"), "ficus"), "unplug the cord");
+  await g.type("talk to dennis");
+  await g.choose("red light");
+  await g.bye();
+  await g.type("unplug the cord");
+  ok((await g.type("go upstairs")).room === "second", "upstairs");
+  await g.type("take coat rack");
+  await g.type("put coat rack in war room");
+  ok((await g.type("open help desk")).room === "helpdesk", "at the help desk");
+  await g.type("pick up phone");
+  await g.choose("Help desk.");
+  await g.choose("off and on");
+  ok((await g.type("take envelope")).items.includes("key"), "got the key");
+  await g.type("go out");
+  ok((await g.type("go downstairs")).room === "lobby", "downstairs");
+  await g.type("unplug the cord");
+  await g.type("knock on truck");
+  await g.type("unplug the cord");
+  await g.type("take sign");
+  await g.type("hang sign on front door");
+  await g.type("unplug the cord");
+  await g.type("roll up banner");
+  await g.type("use key on basement door");
+  await g.choose("ticket");
+  ok((await g.page.textContent(".card h2")) === m.END.title, "all the way to the end");
 });
 
 await part("save: and come back", "desktop", {}, async (g) => {
@@ -251,6 +408,9 @@ for (const size of ["phone", "sideways"])
     await ad(g);
     const wide = await g.page.evaluate(() => [document.documentElement.scrollWidth, innerWidth, document.documentElement.scrollHeight, innerHeight]);
     ok(wide[0] <= wide[1] && wide[2] <= wide[3], "nothing hangs off the screen", wide.join());
+    await ride(g);
+    await signIn(g);
+    await heist(g);
     await ending(g);
   });
 
@@ -386,13 +546,18 @@ for (const size of ["short", "small"])
 await part("sweep: every verb on every thing", "desktop", { reducedMotion: "reduce" }, async (g) => {
   await g.start();
   await office(g);
-  for (const room of ["street", "office"]) {
+  const HQ = ["hq_seen", "lobby_seen"], DONE = ["trip_lift", "trip_up", "alarm_off", "room_empty", "wall_dark", "brake_on", "red_rule", "sign_taken", "sign_swing", "looped", "vest_taken", "vest_rack", "dog_tagged"];
+  for (const [room, how, flags, items] of [["street", ""], ["office", ""], ["front", "first thing", ["!visitor"]], ["front", "later", DONE], ["lobby", "first thing", HQ], ["lobby", "later", DONE, ["sticker", "key"]],
+    ["second", "first thing", []], ["second", "carrying", ["vest_taken"], ["rack", "vest"]], ["second", "later", DONE], ["helpdesk", "first thing", []], ["helpdesk", "later", ["is_it", "heater_on", "env_taken", "next"], ["key"]]]) {
     if (room === "office") await g.act("home", "use");
+    if (flags) await skip(g, room, flags, items);
+    if (flags?.includes("!visitor")) await g.page.evaluate(() => (["visitor", "sticker_on", "mel_inside"].forEach((f) => oq.state.flags.delete(f)), oq.refresh()));
+    const called = how ? `${room}, ${how}` : room;
     const base = await g.page.evaluate(() => JSON.stringify(oq.state.snapshot()));
     const areas = await g.page.evaluate(() => oq.scene.areas());
     const ids = await g.page.evaluate((all) => all.filter((i) => oq.present(i)), Object.keys(m.ROOMS[room].things));
     const tiny = ids.filter((i) => (areas[i] ?? 0) < 200);
-    ok(!tiny.length, `${room}: everything is big enough to tap`, tiny.map((i) => `${i} ${areas[i] ?? 0}`).join(", "));
+    ok(!tiny.length, `${called}: everything is big enough to tap`, tiny.map((i) => `${i} ${areas[i] ?? 0}`).join(", "));
     const silent = [];
     for (const id of [...ids, "mel"])
       for (const v of ["look", "use", "talk", "lick"]) {
@@ -414,7 +579,7 @@ await part("sweep: every verb on every thing", "desktop", { reducedMotion: "redu
           else oq.refresh();
         }, base);
       }
-    ok(!silent.length, `${room}: ${ids.length} things, nothing is silent`, silent.join(", "));
+    ok(!silent.length, `${called}: ${ids.length} things, nothing is silent`, silent.join(", "));
   }
 });
 

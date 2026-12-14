@@ -33,6 +33,8 @@ export type Step =
   | { wait: number }
   /** A cutscene the room defines in `scenes`. */
   | { scene: string }
+  /** A card in the middle of the screen: the end of an act. */
+  | { card: { title: string; text: string; button: string } }
   | { end: true };
 
 export interface Choice {
@@ -110,6 +112,24 @@ export interface Person {
 /** Art switches: name -> true while its condition passes. */
 export type View = Record<string, boolean>;
 
+/** What Mel's got on over the shirt and tie. */
+export interface Outfit {
+  worn?: boolean;
+  sticker?: boolean;
+}
+
+/** What an actor gets to know when it's asked what it's doing. */
+export interface Moment {
+  talking: boolean;
+  still: boolean;
+  view: View;
+  mel: { x: number; y: number; flip: boolean; walking: boolean };
+  /** Only asking where it is. Don't move anything. */
+  asking: boolean;
+}
+
+export const GONE = -9999;
+
 export interface Actor {
   /** Matches the thing you get when you tap it. */
   id: string;
@@ -117,8 +137,11 @@ export interface Actor {
   /** Local drawing box for every frame. */
   box: [x: number, y: number, w: number, h: number];
   frames: Record<string, string>;
-  /** Which frame, and where its (0, 0) sits, right now. */
-  play(t: number, s: { talking: boolean; still: boolean; view: View }): { frame: string; x: number; y: number };
+  /** Which frame, and where its (0, 0) sits, right now. `sx` stretches it
+   *  sideways, so -1 turns it around. x: GONE means not here. Two actors can
+   *  share an id, if their boxes match and only one's here at a time. The id
+   *  "mel" plays his own frames, in whatever he's wearing. */
+  play(t: number, s: Moment): { frame: string; x: number; y: number; sx?: number };
 }
 
 /** What a cutscene can do. */
@@ -129,19 +152,31 @@ export interface Stage {
   behind(fn: ((c: CanvasRenderingContext2D, ms: number) => void) | null): void;
   /** Draw on the floor, where Mel was. */
   under(fn: ((c: CanvasRenderingContext2D, ms: number) => void) | null): void;
+  /** Offstage until he's shown again, or the room changes. */
   hideMel(hidden: boolean): void;
   hide(actor: string, hidden: boolean): void;
   pose(name: string, ms: number): void;
   melAt(): { x: number; y: number };
   /** A drawing of Mel in whatever he's wearing. */
-  mel(pose?: "phone" | "reach"): string;
+  mel(pose?: "phone" | "reach" | "sit" | "sit"): string;
   moveMel(x: number, y: number): void;
+  /** Send him on his way. Doesn't drag the camera along. */
+  walkMel(x: number, y?: number): Promise<void>;
+  flipMel(left: boolean): void;
+  /** The player would rather things didn't move. */
+  still: boolean;
+  /** To black, or back. */
+  fade(out: boolean): Promise<void>;
   wait(ms: number): Promise<void>;
   sfx(name: string): void;
+  /** One of this room's actors, in one of its frames. */
+  frame(actor: string, name: string): HTMLCanvasElement | null;
   /** A drawing, rasterised and ready for drawImage in its own box. */
   art(svg: string, box: [number, number, number, number]): Promise<HTMLCanvasElement>;
   say(step: string | [string, string]): Promise<void>;
   pan(x: number, ms: number): Promise<void>;
+  /** Keep the camera on something until the next pan, or the next null. */
+  follow(where: (() => number) | null): void;
 }
 
 export interface Room {
@@ -158,12 +193,16 @@ export interface Room {
   actors?: Actor[];
   /** Small living details, drawn every frame in world units. */
   fx?(c: CanvasRenderingContext2D, t: number, v: View, mel: { x: number; y: number; flip: boolean }): void;
-  music?: string;
+  /** A tune, or the first that fits. */
+  music?: string | { if?: Cond; play: string }[];
   enter?: Entry[];
   survey: Response;
   /** "go left" -> use this thing. */
   ways?: Record<string, string>;
   scenes?: Record<string, (s: Stage) => Promise<void>>;
+  /** Called every time the room's put up, in case a cutscene got interrupted
+   *  and left something lying around. */
+  reset?(): void;
   things: Record<string, Thing>;
 }
 

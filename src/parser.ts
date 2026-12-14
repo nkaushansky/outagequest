@@ -29,7 +29,8 @@ const WITH = ["use", "put", "plug", "connect", "attach", "give", "show", "hand",
 const PREPS = ["onto", "into", "on", "in", "with", "to", "at", "up to", "from"];
 const WAYS: Record<string, string> = {
   left: "left", west: "left", w: "left", right: "right", east: "right", e: "right",
-  out: "out", outside: "out", back: "back", home: "back", in: "back", inside: "back", north: "out", n: "out", south: "back", s: "back",
+  out: "out", outside: "out", back: "back", home: "back", in: "in", inside: "in", north: "out", n: "out", south: "back", s: "back",
+  up: "up", upstairs: "up", u: "up", down: "down", downstairs: "down", d: "down",
 };
 
 export const norm = (s: string): string[] =>
@@ -72,7 +73,8 @@ export function parse(raw: string, nouns: Noun[], hands: string[] = []): Command
   const w = norm(raw);
   const all = w.join(" ");
   if (!w.length || ["look", "l", "look around", "look room", "survey"].includes(all)) return { do: "survey" };
-  if (WAYS[all] && all !== "in") return { do: "go", way: WAYS[all]! };
+  if (all === "enter") return { do: "go", way: "in" };
+  if (WAYS[all]) return { do: "go", way: WAYS[all]! };
   if (["go", "walk", "run", "leave", "exit", "head", "move"].includes(w[0]!)) {
     const rest = w.slice(1).filter((t) => t !== "to" && t !== "through");
     if (!rest.length) return { do: "go", way: "out" };

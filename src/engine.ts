@@ -55,6 +55,8 @@ export class Engine {
   private read = false;
   private tapped = { id: "", at: 0 };
   private quiet = 0;
+  /** He's in the game, not on the title or the end card. */
+  private playing = false;
   /** Set by main: what "back to the title" does. */
   onTitle: () => void = () => {};
 
@@ -120,7 +122,7 @@ export class Engine {
     this.ui.hide();
     this.ui.hover(null);
     this.scene.paused = true;
-    await this.scene.setRoom(this.room, this.view(), this.state.flags.has("worn"), this.state.at);
+    await this.scene.setRoom(this.room, this.view(), this.outfit(), this.state.at);
     this.state.counts["been." + this.state.room] = 1;
     this.refresh();
     this.scene.paused = false;
@@ -129,7 +131,7 @@ export class Engine {
   /** Walk in and see what's going on. */
   async arrive(): Promise<void> {
     const me = this.begin();
-    this.sound.music(this.room.music ?? null);
+    this.tune(true);
     this.busy = true;
     await this.perform(resolve(this.room.enter, this.state, `${this.room.id}.enter`) ?? [], me);
     this.finish(me);
@@ -137,7 +139,7 @@ export class Engine {
 
   /** Pick up where you left off, with a look around to remember where that was. */
   async resume(): Promise<void> {
-    this.sound.music(this.room.music ?? null);
+    this.tune(true);
     await this.remark(this.room.survey, `${this.room.id}.survey`);
   }
 
@@ -154,11 +156,21 @@ export class Engine {
     return Object.fromEntries(Object.entries(this.room.view).map(([k, c]) => [k, passes(c, this.state)]));
   }
 
+  private outfit = () => ({ worn: this.state.flags.has("worn"), sticker: this.state.flags.has("sticker_on") });
+
+  /** Play what the room's playing, if the music's started. */
+  private tune(start = false): void {
+    const m = this.room.music;
+    if (start) this.playing = true;
+    if (this.playing) this.sound.music((typeof m === "string" ? m : m?.find((o) => passes(o.if, this.state))?.play) ?? null);
+  }
+
   private refresh(up = false): void {
     const r = this.room;
     const gone = new Set<string>();
     for (const a of r.actors ?? []) if (!passes(a.if, this.state)) gone.add(a.id);
-    this.scene.setView(this.view(), this.state.flags.has("worn"), gone);
+    this.scene.setView(this.view(), this.outfit(), gone);
+    this.tune();
     if (this.armed && !this.state.has(this.armed)) this.armed = null;
     this.ui.items(this.state.items.map((id) => ({ id, name: ITEMS[id]!.name, icon: ITEMS[id]!.icon })), this.armed);
     this.ui.score(this.state.tickets.size, this.total, up);
@@ -317,7 +329,7 @@ export class Engine {
     switch (c.do) {
       case "survey": return void this.remark(this.room.survey, `${this.room.id}.survey`);
       case "go": {
-        const way = this.room.ways?.[c.way];
+        const ways = this.room.ways ?? {}, way = ways[c.way] ?? (c.way === "in" ? ways.back : undefined);
         return way && this.present(way) ? this.go(way, "use") : void this.remark("You head that way until you run out of room.");
       }
       case "with": return this.go(c.target, "with", c.item);
@@ -491,6 +503,8 @@ export class Engine {
         const next = q[0];
         const asks = next !== undefined && typeof next === "object" && !Array.isArray(next) && "ask" in next;
         this.voice(who, line);
+        const at = who && this.scene.spot(who);
+        if (at) this.scene.include(at.x);
         const more = next !== undefined && !asks;
         await this.ui.page(line, who, more, this.low);
         if (more) this.read = true;
@@ -508,6 +522,11 @@ export class Engine {
       else if ("doc" in s) {
         this.ui.hide();
         await this.ui.doc(s.doc);
+      } else if ("card" in s) {
+        this.ui.hide();
+        const open = Object.keys(TICKETS).filter((t) => !this.state.tickets.has(t) && this.state.counts["been." + this.tickets.get(t)]).length;
+        await this.ui.note(s.card.title, [el("p", {}, s.card.text), el("dl", {},
+          el("dt", {}, "Tickets closed"), el("dd", {}, String(this.state.tickets.size)), el("dt", {}, "Left open"), el("dd", {}, String(open)))], s.card.button);
       } else if ("scene" in s) {
         this.ui.hide();
         spoke = false;
@@ -521,6 +540,7 @@ export class Engine {
             return this.ui.page(line, who, true, this.low).then(() => this.ui.hide());
           },
         }));
+        this.scene.letGo();
       } else if ("go" in s) {
         const r = ROOMS[s.go]!;
         this.state.room = s.go;
@@ -584,14 +604,15 @@ export class Engine {
 
   private async end(): Promise<void> {
     this.ui.hide();
+    this.playing = false;
     this.sound.music("title");
     const row = (a: string, b: string) => [el("dt", {}, a), el("dd", {}, b)];
     const stay = await this.ui.note(END.title, [el("p", {}, END.text), el("dl", {},
       ...row("Tickets closed", `${this.state.tickets.size} of ${this.total}`),
       ...row("Ways you died", `${this.state.deaths.length} of ${Object.keys(DEATHS).length}`))], END.stay, END.leave);
     await this.back();
-    this.sound.music(this.room.music ?? null);
-    if (!stay) this.onTitle();
+    if (!stay) return this.onTitle();
+    this.tune(true);
   }
 
   // ---- the menu -----------------------------------------------------------------------------

@@ -80,8 +80,20 @@ const leave: Step[] = [
   "You tell him that's who's in charge.",
   ["merle", "Of what?"],
   { scene: "leave" },
-  "It's eleven miles to headquarters. You think about it the whole way.",
-  { end: true },
+  { check: [
+    { if: { any: ["has:cable", "has:end"] }, do: [{ lose: "cable" }, { lose: "end" }, "It's eleven miles. Around mile six, the dog finds the cable in your pocket. You let it have the cable."] },
+    "It's eleven miles to headquarters. You think about it the whole way.",
+  ] },
+  { card: { title: "End of Act One", text: "It's quarter to nine. The internet's still down. At least you're dressed for part of this.", button: "Go in to work" } },
+  { go: "front" },
+];
+/** He's only asking. But there's no coming back, so it's worth asking. */
+const board: Step[] = [
+  ["merle", "That everything?"],
+  { ask: [
+    { say: "That's everything.", do: leave },
+    { say: "Give me a minute.", do: [["merle", "I've got nothing BUT."]] },
+  ] },
 ];
 
 /** He's a smart man. It's been a long morning. */
@@ -507,7 +519,7 @@ const street: Room = {
         { if: "pumped", say: "A 1987 pickup with a full tank. They finished making it, and then they stopped." },
         "Merle's truck is from 1987. Nothing in it can be updated, so nothing in it has stopped working. It's just out of gas.",
       ],
-      use: [{ if: "pumped", do: leave }, { do: [["merle", "Can't go anyplace yet. No gas."]] }],
+      use: [{ if: "pumped", do: board }, { do: [["merle", "Can't go anyplace yet. No gas."]] }],
       talk: [{ do: [["merle", "You talking to the truck?"], "You say no.", ["merle", "I do."]] }],
       lick: "Rust, cedar, and a little bit of dog.",
       with: { "*": [{ do: [["merle", "Just toss it in the back." ], "You think about that, and hang on to it."] }] },
@@ -526,7 +538,7 @@ const street: Room = {
         { if: "pumped", say: "Merle. He's got a full tank and no place to be. He doesn't mind being there with you." },
         "Merle. He builds fences. He's having a completely normal Tuesday, except that he can't buy gas.",
       ],
-      use: [{ if: "pumped", do: leave }, { do: [["merle", "Can't go anyplace yet. No gas."]] }],
+      use: [{ if: "pumped", do: board }, { do: [["merle", "Can't go anyplace yet. No gas."]] }],
       talk: [
         { if: "pumped", do: [["merle", "Whenever you're ready, IT."]] },
         { seq: [
