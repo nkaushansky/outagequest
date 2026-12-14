@@ -3,7 +3,7 @@
 import type { Cond, Death, Item, Person, Room, Thing, Verb } from "./types";
 import { INK, at, circ, path, rect, text } from "./art/kit";
 import { brayden, craig, doorFace, merle, pumpFace, robot } from "./art/cast";
-import office from "./rooms/office";
+import office, { TICKET, mouth } from "./rooms/office";
 import street from "./rooms/street";
 
 export const ROOMS: Record<string, Room> = { office, street };
@@ -18,20 +18,29 @@ export const ITEMS: Record<string, Item> = {
       at(37, 37, rect(-5, -4, 11, 9, "#e9f1fb", { s: 2 }) + path("M-1,-4 v4 M2,-4 v4", "none", { s: 1.2, sc: "#c98a3a" }), 1, 40),
     look: "Fourteen feet of network cable. You made it yourself, in 2009. It's the last thing you made.",
     lick: "Both ends click on your tongue. You now have a connection.",
+    miss: "You check it for somewhere to plug in a cable. You check for longer than you should.",
+  },
+  end: {
+    name: "other end", also: ["cable", "wire", "loose end", "other end of cable", "end of cable", "end", "network cable"],
+    icon: path("M2,44 Q6,20 22,26", "none", { s: 8 }) + path("M2,44 Q6,20 22,26", "none", { s: 4, sc: "#3f9be8" }) +
+      at(30, 22, rect(-11, -9, 23, 19, "#e9f1fb", { s: 2.4 }) + path("M-5,-9 v7 M0,-9 v7 M5,-9 v7", "none", { s: 1.8, sc: "#c98a3a" }) + rect(-5, 10, 11, 5, "#b9c6d6", { s: 1.8 }), 1, 62),
+    look: [
+      { if: "end_door", say: "The other end of the cable. The front door's on the far side of it, waiting for somebody to say something." },
+      "The other end of the cable. The server's on the far side of it, saying the same thing it always says.",
+    ],
+    lick: mouth,
+    miss: [
+      { if: "end_door", loop: [
+        [["door", "Hello? Is this the cloud?"], "It isn't. You take it back out, and the door says it'll hold."],
+        [["door", "Cloud? Is everything OK?"], "There's no answer. The door says it didn't want to be a bother."],
+      ] },
+      "You check it for somewhere to plug in a cable. You check for longer than you should.",
+    ],
   },
   ticket: {
     name: "old ticket", also: ["ticket", "printout"],
     icon: at(24, 24, path("M-14,-19 h28 v38 h-28z", "#fffaf0", { s: 2.4 }) + path("M-14,-19 h28 v6 h-28z", "#2f8f83", { s: 0 }) + path("M-9,-7 h18 M-9,-2 h18 M-9,3 h11", "none", { s: 2, sc: "#9a8f80" }) + path("M-9,9 h18 v6 h-18z", "none", { s: 2, sc: "#b22a22" }), 1, -8),
-    look: [{ do: [{ doc: {
-      style: "ticket", title: "TICKET 000417",
-      lines: [
-        "Opened by: Mel, IT support. Six years ago.",
-        "Subject: What if Walt goes on vacation?",
-        "There's an old computer in the basement at headquarters. Every other computer asks it for directions. Walt is the only person who knows how it works. Walt has started looking at brochures.",
-        "Priority: Urgent. Changed to Low. Changed to Fun.",
-      ],
-      foot: "CLOSED: WORKING AS INTENDED",
-    } }, "You've carried it since the house. It's the nicest thing you've ever written."] }],
+    look: [{ do: [{ doc: TICKET }, "You've carried it since the house. It's the nicest thing you've ever written."] }],
     lick: "Six-year-old toner. It's aged better than the ticket did.",
   },
   boat: {
@@ -91,6 +100,7 @@ export const MEL: Thing = {
   use: "You pat yourself down. No signal, no keys, some lint.",
   talk: "You give yourself a little pep talk. It's mostly pauses.",
   lick: "Coffee, mostly.",
+  with: { end: mouth },
 };
 
 export const DEFAULTS: Record<Verb | "with" | "gone", string[]> = {
@@ -124,6 +134,8 @@ export const DEFAULTS: Record<Verb | "with" | "gone", string[]> = {
 /** First one that fits. Each has a soft nudge, then a plain answer. */
 export const HINTS: { room?: string; if?: Cond; say: string[] }[] = [
   { room: "office", if: ["!door_open", "!door_asked"], say: ["You're not getting anywhere in here. Literally. Try leaving.", "Use the front door. See what it has to say."] },
+  { room: "office", if: ["!door_open", "end_door"], say: ["The door will believe whoever's on the other end of that cable. Think of somebody in this room who knows how to say yes.", "Plug the other end into the server in the closet."] },
+  { room: "office", if: ["!door_open", "end_rack"], say: ["That's a computer with an opinion about whether everything's OK. Who in this room keeps asking?", "Plug the other end into the front door."] },
   { room: "office", if: ["!door_open", "!has:cable", "!cable_door", "!cable_modem"], say: ["The door wants to talk to the cloud. There's a place to plug one in, right under its face.", "You need a cable. The file cabinet's been trying to tell you about its bottom drawer."] },
   { room: "office", if: ["!door_open", "!cable_door"], say: ["The door has never met the cloud. It wouldn't know it from any other computer.", "Run the cable from the front door to the server in the closet."] },
   { room: "office", if: ["!door_open", "rack_off"], say: ["The door's plugged into a computer that's off.", "Turn the server back on."] },
@@ -136,8 +148,8 @@ export const HINTS: { room?: string; if?: Cond; say: string[] }[] = [
   { if: ["!ad_tag", "!has:tag"], say: ["An ad needs a price. Somebody on this street is selling something.", "Take the price tag off the flamingo."] },
   { if: ["!ad_last", "!has:banner", "!robot_done"], say: [
     "An ad needs a reason to hurry. Mattress Kingdom has been in a hurry since 1994, but you can't reach it without something to stand on.",
-    "That robot would make a good step, if it'd stop trying to get somewhere. It wants to know where it is. Read the number on the wall.",
-    "Tell the robot it's at 40 Main Street.",
+    "That robot would make a good step, if it'd stop trying to get somewhere. It only wants to know where it is. Look for a number on the wall.",
+    "The 40's over the automatic door. Once you've read it, tell the robot that's where it is.",
   ] },
   { if: ["!ad_last", "!has:banner"], say: ["The robot isn't going anywhere now. Take the sign down."] },
   { say: ["You've got everything an ad needs. There's a frame on top of the pump.", "Put the boat, the price tag and the LAST DAY sign in the frame."] },

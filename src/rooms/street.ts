@@ -1,17 +1,21 @@
 // Main Street. The script. The drawing is next door, in street.art.ts.
 import type { Entry, Room, Step } from "../types";
 import { at, circ } from "../art/kit";
-import { craig, merle, onAir, pigeon, robot, truck, van } from "../art/cast";
-import { mel, slippers } from "../art/mel";
+import { burrito, craig, dog, merle, merlesArm, onAir, pigeon, robot, truck, van } from "../art/cast";
+import { slippers } from "../art/mel";
 import { draw, fore, light } from "./street.art";
 
-const TRUCK = { x: 1166, y: 300, k: 1.1 };
+const TRUCK = { x: 1166, y: 300 };
 const CRAIG = 980;
 const ROBOT = { x: 682, y: 302 };
 
+// The dog, over on the far side, where Mel was planning to sit.
+const shotgun = (o: { pant?: boolean; blink?: boolean }) =>
+  `<clipPath id="far"><path d="M139,-85 L147,-121 Q148,-126 152,-126 H182 Q187,-126 189,-121 L201,-85Z"/></clipPath><g clip-path="url(#far)">${at(181, -85, dog(o), 0.68)}</g>`;
+
 // Merle, sitting in the cab with his elbow out.
 const driver = (o: { talk?: boolean; blink?: boolean }) =>
-  `<clipPath id="cab"><path d="M139,-85 L147,-121 Q148,-126 152,-126 H182 Q187,-126 189,-121 L201,-85Z M124,-85 H160 V-40 H124Z"/></clipPath><g clip-path="url(#cab)">${at(170, -79, merle({ ...o, arm: true }), 0.56)}</g>`;
+  `<clipPath id="cab"><path d="M139,-85 L147,-121 Q148,-126 152,-126 H182 Q187,-126 189,-121 L201,-85Z"/></clipPath><g clip-path="url(#cab)">${at(162, -79, merle(o), 0.56)}</g>` + at(164, -79, merlesArm(), 0.56);
 
 // ------------------------------------------------------------- the pump
 
@@ -24,7 +28,7 @@ const judge: Entry[] = [
     ["pump", "THANK YOU FOR YOUR ATTENTION."],
     { check: [
       { if: "merle_asked", do: [["merle", "Well, how about that. Hop in, IT."]] },
-      { do: [{ set: "merle_asked" }, ["merle", "Well, how about that. You need a ride someplace?"]] },
+      { do: [{ set: "merle_asked" }, { ticket: "ride" }, ["merle", "Well, how about that. You need a ride someplace?"]] },
     ] },
   ] },
   { if: ["ad_boat", "ad_tag"], do: [["pump", "A BOAT FOR TWELVE DOLLARS. I'M INTERESTED, BUT I DON'T FEEL RUSHED."]] },
@@ -62,7 +66,7 @@ const getSign: Step[] = [
 ];
 
 const leave: Step[] = [
-  "You go around to the passenger side. There's a dog in it. You get in the back.",
+  "You go around to the other side. The dog got there first. You get in the back.",
   { scene: "aboard" },
   "The truck's radio works. It's only ever had the one job.",
   ["brayden", "...and I'm proud to announce that my team has personally restored service to one gas pump."],
@@ -83,7 +87,7 @@ const street: Room = {
   music: "street",
   view: {
     noTag: "tag_taken", noBanner: "banner_taken", pumped: "pumped",
-    adBoat: "ad_boat", adTag: "ad_tag", adLast: "ad_last", delivered: "robot_done",
+    adBoat: "ad_boat", adTag: "ad_tag", adLast: "ad_last", delivered: "robot_done", lamp: "lamp_on", quarter: "jar_paid",
   },
   ways: { left: "home", back: "home", right: "truck", out: "truck" },
   survey: "Main Street, in the town of Uptime. Population 2,114, all of them wondering if it's just them.",
@@ -105,10 +109,13 @@ const street: Room = {
         const bump = s.view.delivered || s.still ? 0 : p < 0.1 ? Math.sin(p * 10 * Math.PI) * -4 : 0;
         return { frame: s.view.delivered ? "done" : "lost", x: ROBOT.x, y: ROBOT.y + bump };
       } },
+    { id: "burrito", if: "robot_done", box: [-26, -68, 42, 24], frames: { on: burrito() }, play: () => ({ frame: "on", x: ROBOT.x, y: ROBOT.y }) },
     { id: "craig", if: "!craig_gone", box: [-60, -192, 124, 204],
       frames: { ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7].map((i) => ["r" + i, craig({ run: i / 8 })])), ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7].map((i) => ["t" + i, craig({ run: i / 8, talk: true })])) },
       play: (t, s) => ({ frame: (s.talking && Math.floor(t / 130) % 2 ? "t" : "r") + (s.still ? 1 : Math.floor(t / 85) % 8), x: CRAIG, y: 306 }) },
     { id: "truck", box: [-8, -142, 286, 156], frames: { on: at(0, 0, truck()) }, play: () => ({ frame: "on", x: TRUCK.x, y: TRUCK.y }) },
+    { id: "dog", box: [-8, -142, 286, 156], frames: { on: shotgun({}), pant: shotgun({ pant: true }), blink: shotgun({ blink: true }) },
+      play: (t, s) => ({ frame: s.still ? "on" : t % 3300 > 3180 ? "blink" : t % 7000 > 3600 && Math.floor(t / 210) % 2 ? "pant" : "on", x: TRUCK.x, y: TRUCK.y }) },
     { id: "merle", box: [-8, -142, 286, 156], frames: { on: driver({}), blink: driver({ blink: true }), talk: driver({ talk: true }) },
       play: (t, s) => ({ frame: s.talking && Math.floor(t / 130) % 2 ? "talk" : t % 5100 > 4940 ? "blink" : "on", x: TRUCK.x, y: TRUCK.y }) },
   ],
@@ -150,9 +157,20 @@ const street: Room = {
       lick: "The pigeon lets you know that isn't going to happen.",
     },
     table: {
-      name: "yard sale", also: ["table", "lamp", "old tv", "jar"], stand: 262,
-      look: "A yard sale with nobody running it. There's a lamp, an old television, and a jar marked HONOR SYSTEM.",
-      use: "You look in the jar. It's empty. You've worked for companies like that.",
+      name: "yard sale", also: ["table", "lamp", "old tv", "old television"], stand: 216, hand: "Try the lamp",
+      look: "A yard sale with nobody running it. There's a lamp, an old television, and a jar for the money.",
+      use: [
+        { if: "lamp_on", do: [{ clear: "lamp_on" }, { sfx: "off" }, "You turn the lamp off. It doesn't ask you why you're leaving."] },
+        { do: [{ set: "lamp_on" }, { sfx: "pop" }, "You try the lamp. It comes on. It doesn't ask you to sign in."] },
+      ],
+    },
+    jar: {
+      name: "honor jar", also: ["jar", "honor system", "money jar"], stand: 216, hand: "Pay",
+      look: [{ if: "jar_paid", say: "The jar has your quarter in it. That's the whole economy, as of this morning." }, "A jar marked HONOR SYSTEM. It's empty. You've worked for systems like that."],
+      use: [
+        { if: "!jar_paid", do: [{ set: "jar_paid" }, { sfx: "pop" }, "You put in a quarter. It's now the most successful business on the street."] },
+        "You'd put in more, but then you'd be an investor.",
+      ],
     },
     flamingo: {
       name: "flamingo", also: ["plastic flamingo", "bird statue"], stand: 336,
@@ -198,7 +216,12 @@ const street: Room = {
         } },
         { set: "postcard_seen" }, { ticket: "postcard" },
         "You know that name. You have it in writing.",
+        { check: [{ if: "has:tag", do: ["You also have twelve dollars in writing. It came off a flamingo. You don't think that's what he means."] }] },
       ] }],
+      with: {
+        tag: "You hold the price tag up to the postcard. Twelve dollars, and twelve dollars. It feels like it ought to do something.",
+        ticket: "You hold up the ticket next to the postcard. 'What if Walt goes on vacation?' And here's Walt, on vacation. It's less fun than you'd hoped.",
+      },
       use: "You leave it where it is. It's the closest thing this town has to documentation.",
       lick: "It tastes like the ocean. It's mostly the stamp.",
     },
@@ -215,12 +238,12 @@ const street: Room = {
     },
     kingdom: {
       name: "Mattress Kingdom", also: ["mattress store", "store", "kingdom", "wall"], stand: 740,
-      look: "Mattress Kingdom, at number 40. It's been closing forever since 1994.",
+      look: [{ do: [{ set: "forty_seen" }, "Mattress Kingdom, at number 40. It's been closing forever since 1994."] }],
     },
     number: {
       name: "number 40", also: ["40", "address", "house number", "number", "forty"], stand: 806,
-      look: "40 Main Street. It's the only place on the block that put its number up.",
-      use: "You give the 40 a little polish with your sleeve. Somebody should.",
+      look: [{ do: [{ set: "forty_seen" }, "40 Main Street. It's the only place on the block that put its number up."] }],
+      use: [{ do: [{ set: "forty_seen" }, "You give the 40 a little polish with your sleeve. Somebody should."] }],
     },
     window: {
       name: "display window", also: ["mattress window"], stand: 700,
@@ -244,7 +267,7 @@ const street: Room = {
       use: [
         { if: "banner_taken", say: "You already took the last day. There aren't any more." },
         { if: "robot_done", do: getSign },
-        "You jump. You miss it by a foot. You'd need something to stand on, and it'd have to hold still.",
+        { do: [{ set: "sign_tried" }, { sfx: "step" }, "You jump. You miss it by a foot. You'd need something to stand on, and it'd have to hold still."] },
       ],
     },
     tv: {
@@ -276,7 +299,7 @@ const street: Room = {
       talk: "You say 'open.' You say 'please open.' You're glad that nobody you know is up this early.",
     },
     robot: {
-      name: "delivery robot", also: ["robot", "burrito", "cooler"], stand: 654, hand: "Climb on", person: true,
+      name: "delivery robot", also: ["robot", "cooler"], stand: 626, hand: "Climb on", person: true,
       look: [
         { if: "robot_done", say: "The robot's finished. The lid's up, and there's a burrito in there for whoever lives in the mattress store." },
         { seq: [
@@ -285,7 +308,8 @@ const street: Room = {
         ] },
       ],
       use: [
-        { if: ["robot_done", "!banner_taken"], do: getSign },
+        { if: ["robot_done", "!banner_taken", { any: ["sign_tried", "pump_rules", "ad_boat", "ad_tag"] }], do: getSign },
+        { if: ["robot_done", "!banner_taken"], do: [{ scene: "climb" }, "You climb up on the robot. The LAST DAY sign's right in front of you. You can't think what you'd want with a sign, but the view's nice."] },
         { if: "robot_done", say: "You've already been up there. You've peaked." },
         { do: [{ scene: "ride" }, { die: "robot" }] },
       ],
@@ -299,7 +323,12 @@ const street: Room = {
       topics: [
         { say: "You're at 12 Main Street.", if: "!robot_done", do: [["robot", "THEN I AM NOT THERE YET. I WILL KEEP GOING."], "It drives into the wall."] },
         { say: "You're on the moon.", if: "!robot_done", do: [["robot", "THE MOON IS OUTSIDE MY DELIVERY AREA."]] },
-        { say: "You're at 40 Main Street.", if: "!robot_done", do: [
+        { say: "You're at 40 Main Street.", if: ["!robot_done", "!forty_seen"], do: [
+          ["robot", "HOW DO YOU KNOW?"],
+          "You don't. You've been reading its label.",
+          ["robot", "THE NUMBER IS USUALLY ON THE BUILDING. I CAN ONLY SEE WALL."],
+        ] },
+        { say: "You're at 40 Main Street. It says so on the wall.", if: ["!robot_done", "forty_seen"], do: [
           ["robot", "40 MAIN STREET."],
           ["robot", "I'M HERE."],
           ["robot", "I'VE BEEN HERE THE WHOLE TIME."],
@@ -310,6 +339,13 @@ const street: Room = {
       ],
       with: { "*": [{ do: [["robot", "I ONLY CARRY BURRITOS."]] }] },
       lick: [{ do: [["robot", "PLEASE RATE YOUR EXPERIENCE."], "Four stars. It was a little salty."] }],
+    },
+    burrito: {
+      name: "burrito", also: ["lunch"], if: "robot_done", stand: 626, hand: "Take",
+      look: "A burrito, for whoever's at 40 Main Street. It left at 6:30 this morning. You respect that order.",
+      use: "You pick up the burrito. It isn't yours. You put it back, and the robot pretends it didn't see.",
+      talk: "You tell the burrito it made it. You get a little choked up.",
+      lick: "You lick the foil. That doesn't count as stealing.",
     },
     signal: {
       name: "crossing signal", also: ["signal", "light", "traffic light", "crosswalk sign", "dont walk", "button", "crosswalk"], stand: 884, hand: "Press",
@@ -355,7 +391,7 @@ const street: Room = {
       use: "You knock. The sign's pretty clear, but you'd like to hear it from the door.",
     },
     pump: {
-      name: "gas pump", also: ["pump", "gas", "pump 2", "nozzle", "camera", "pump screen"], stand: 1050, person: true,
+      name: "gas pump", also: ["pump", "gas", "pump 2", "nozzle", "camera", "pump screen"], stand: 1034, person: true,
       look: [
         { if: "pumped", say: "The pump says THANK YOU. Under that, in smaller letters, it says ANOTHER?" },
         "Pump number two. It's got a screen, a camera and opinions, and somewhere under all that, gas.",
@@ -376,7 +412,7 @@ const street: Room = {
       lick: "You lick the gas pump. It's regular.",
     },
     frame: {
-      name: "ad frame", also: ["frame", "ad", "your ad here", "poster frame"], stand: 1050,
+      name: "ad frame", also: ["frame", "ad", "your ad here", "poster frame"], stand: 1034,
       look: [
         { if: "pumped", say: "A BOAT. $12. LAST DAY! You'd click on that." },
         { if: { any: ["ad_boat", "ad_tag", "ad_last"] }, say: "Your ad, so far. It's already more honest than most of them." },
@@ -398,6 +434,14 @@ const street: Room = {
       use: [{ if: "pumped", do: leave }, { do: [["merle", "Can't go anyplace yet. No gas."]] }],
       lick: "Rust, cedar, and a little bit of dog.",
       with: { "*": [{ do: [["merle", "Just toss it in the back." ], "You think about that, and hang on to it."] }] },
+    },
+    dog: {
+      name: "dog", also: ["puppy", "merles dog", "good dog"], stand: 1290, hand: "Pet",
+      look: "A dog, in the front seat. It's the only one here who's ready to go.",
+      use: "You pet the dog through the window. For about four seconds, nothing's down.",
+      talk: "You tell the dog the whole internet's out. It's thrilled. It's thrilled about all of it.",
+      lick: "You lean in. The dog gets you first. It's had more practice.",
+      with: { "*": "The dog smells it, thanks you, and has no further questions." },
     },
     merle: {
       name: "Merle", also: ["driver", "farmer", "old man"], stand: 1250, person: true, hand: "Ride with",
@@ -422,6 +466,7 @@ const street: Room = {
           ["merle", "Sure. Looks after a computer over there. Says if he ever went on vacation, the whole world'd stop."],
           ["merle", "Big kidder, Walt."],
         ] },
+        { say: "What's the dog's name?", do: [["merle", "Hasn't said."]] },
         { say: "What do you do without the internet?", do: [["merle", "Fences."]] },
       ],
       with: {
@@ -451,7 +496,7 @@ const street: Room = {
     },
     async ride(s) {
       const bot = await s.art(robot(), [-44, -96, 92, 104]);
-      const him = await s.art(at(0, 0, mel({ pose: "reach" }), 0.92), [-80, -208, 160, 224]);
+      const him = await s.art(at(0, 0, s.mel("reach"), 0.92), [-80, -208, 160, 224]);
       s.moveMel(ROBOT.x, ROBOT.y - 46);
       await s.say(["robot", "PACKAGE DETECTED. DELIVERING."]);
       s.hideMel(true);
@@ -495,22 +540,23 @@ const street: Room = {
       s.over(null);
     },
     async aboard(s) {
-      const him = await s.art(at(0, 0, mel(), 0.8), [-70, -180, 140, 200]);
+      const him = await s.art(at(0, 0, s.mel(), 0.8), [-70, -180, 140, 200]);
       s.hideMel(true);
       s.sfx("thud");
       s.behind((c) => c.drawImage(him, TRUCK.x - 25, TRUCK.y - 214, 140, 200));
       await s.wait(350);
     },
     async leave(s) {
-      const him = await s.art(at(0, 0, mel({ pose: "reach" }), 0.8), [-70, -180, 140, 200]);
-      const t = await s.art(truck() + driver({}), [-8, -142, 286, 156]);
+      const him = await s.art(at(0, 0, s.mel("reach"), 0.8), [-70, -180, 140, 200]);
+      const t = await s.art(truck() + shotgun({ pant: true }) + driver({}), [-8, -142, 286, 156]);
       const puff = await s.art(circ(0, 0, 14, "#d9c6d6", { s: 1.6 }), [-18, -18, 36, 36]);
       s.hide("truck", true);
       s.hide("merle", true);
+      s.hide("dog", true);
       s.hideMel(true);
       s.behind(null);
       s.sfx("engine");
-      const { x, y, k } = TRUCK;
+      const { x, y } = TRUCK;
       s.under((c, ms) => {
         const go = (ms / 1000) ** 2.2 * 120, j = Math.sin(ms / 45) * 1.2;
         for (let i = 0; i < 5; i++) {
@@ -521,8 +567,8 @@ const street: Room = {
           c.drawImage(puff, x - 20 - a * 34 - r, y - 20 - a * 22 - r, r * 2, r * 2);
         }
         c.globalAlpha = 1;
-        c.drawImage(him, x + go + 34 * k - 62, y + j - 214, 140, 200);
-        c.drawImage(t, x + go - 8 * k, y + j - 142 * k, 286 * k, 156 * k);
+        c.drawImage(him, x + go - 25, y + j - 214, 140, 200);
+        c.drawImage(t, x + go - 8, y + j - 142, 286, 156);
       });
       await s.wait(2300);
     },

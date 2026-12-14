@@ -51,8 +51,9 @@ ones, and a lot of things to lick.
 **The door that needs the cloud (office).** The smart lock won't open until it
 asks the cloud if everything's OK. It'll believe anything that's plugged into it.
 Cable from the drawer, door to Mel's own server, and the server runs a status
-page whose answer Mel types in himself. He types YES. *Taught: machines here
-believe what they're told, and you're allowed to lie to them.*
+page whose answer Mel types in himself. He types YES. The cable has two ends and
+you place each one, so every wrong machine gets to answer the door. *Taught:
+machines here believe what they're told, and you're allowed to lie to them.*
 
 **The ad (street).** Merle will drive Mel over, but the pump won't pump until it
 plays an ad, and it can't load one. It tells you what an ad is: something you
@@ -64,16 +65,23 @@ you ask. Also, twelve dollars.*
 
 **The robot (inside the ad).** The sign's a foot too high, and the only thing to
 stand on is a delivery robot that's lost its map. Climb on early and it delivers
-you. Tell it where it is, and it's finished.
+you. Tell it where it is, and it's finished, but it wants to know how you know, so
+go and read the number on the wall.
 
 **Craig (optional).** The sign says DON'T WALK. He's running.
 
+**Don't do a fourth one.** Every puzzle in Act 1 is telling a gullible machine
+what it wants to hear. That's the theme of the act, and it's used up. Act 2 is
+people, who want different things from what they say. Act 3 is one machine that
+can't be lied to, because Walt built it.
+
 ## Running things
 
-- **The $12.** The flamingo, the postcard, the fix. Plant it once an act.
+- **The $12.** The flamingo, the postcard, the fix. Plant it once an act. Mel can
+  hold the price tag up to the postcard, and it feels like it ought to do something.
 - **6:47.** Everything's frozen at the same minute.
 - **Brayden.** Always on a screen before he's in a room. Password: `Brayden1.`
-- **Mel's name.** The door calls him Mel Home Two. Merle calls him IT. The
+- **Mel's name.** The door calls him Mel Home Two, off his wifi. Merle calls him IT. The
   battery backup is the only thing in town that gets it right.
 - **Boats.** He bought one picture, one time.
 - **The outfit.** Shirt and tie on top, pajamas and slippers below. Security in
@@ -90,4 +98,4 @@ you. Tell it where it is, and it's finished.
   took the company until 6:47 to notice).
 - Merle's fences (Act 3 needs one).
 - The smaller team is one guy, and he's at the beach.
-- There's a dog in the passenger seat.
+- There's a dog in the front seat. Merle doesn't know its name. "Hasn't said."

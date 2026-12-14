@@ -48,7 +48,7 @@ export async function check(say) {
       } else {
         if (s.set) uses.set.add(s.set);
         if (s.clear) uses.need.add(s.clear);
-        for (const i of [s.give, s.lose]) if (i && !ITEMS[i]) bad.push(`${where}: no such item "${i}"`);
+        for (const i of [s.give, s.lose, s.hold]) if (i && !ITEMS[i]) bad.push(`${where}: no such item "${i}"`);
         if (s.give) uses.give.add(s.give);
         if (s.ticket) uses.ticket.add(s.ticket);
         if (s.die) (uses.die.add(s.die), DEATHS[s.die] || bad.push(`${where}: no such death "${s.die}"`));
@@ -101,7 +101,8 @@ export async function check(say) {
       choices(t.topics ?? [], `${at}.topics`, room);
     }
   }
-  for (const [id, i] of Object.entries(ITEMS)) (reply(i.look, `item.${id}`), reply(i.lick, `item.${id}.lick`));
+  for (const [id, i] of Object.entries(ITEMS)) (reply(i.look, `item.${id}`), reply(i.lick, `item.${id}.lick`), reply(i.miss, `item.${id}.miss`));
+  for (const [i, r] of Object.entries(MEL.with ?? {})) reply(r, `mel.with.${i}`);
   for (const v of ["look", "use", "talk", "lick"]) reply(MEL[v], `mel.${v}`);
   for (const [id, d] of Object.entries(DEATHS)) [d.title, d.text, d.button, d.hint].forEach((t) => page(t, `death.${id}`));
   HINTS.forEach((h, i) => (cond(h.if, `hint.${i}`), h.say.forEach((t) => page(t, `hint.${i}`))));

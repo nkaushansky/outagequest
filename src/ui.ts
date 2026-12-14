@@ -36,8 +36,8 @@ export interface UICallbacks {
   command(text: string): void;
   menu(): void;
   steer(key: string, down: boolean): void;
-  /** Nothing is waiting, and the player tapped the words away. */
-  dismiss(): void;
+  /** Nothing is waiting, and the player tapped the words. */
+  dismiss(x: number, y: number): void;
 }
 
 export class UI {
@@ -76,7 +76,7 @@ export class UI {
     this.box.addEventListener("click", (e) => {
       if ((e.target as HTMLElement).closest(".picks")) return;
       if (this.go) this.advance();
-      else if (!this.box.querySelector(".picks")) this.cb.dismiss();
+      else if (!this.box.querySelector(".picks") && !this.justSpoke) this.cb.dismiss(e.clientX, e.clientY);
     });
     addEventListener("keydown", (e) => this.keydown(e));
     addEventListener("keyup", (e) => this.cb.steer(e.key, false));

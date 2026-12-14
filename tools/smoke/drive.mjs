@@ -67,12 +67,13 @@ export async function open(browser, url, size = "desktop", extra = {}) {
         await page.waitForFunction(() => !oq.scene.arrive);
         p = await find();
       }
-      // A tap lands on the words if they're in the way, so clear them first.
+      // A tap on the words goes through to what they're covering, unless
+      // they were the end of something longer. Then it only clears them.
       // Phones round a near miss off to the nearest button, so near counts.
-      const near = await page.evaluate(({ x, y }) => {
+      const near = await page.evaluate(({ x, y, id }) => {
         const b = document.querySelector("#box"), r = b.getBoundingClientRect();
-        return !b.hidden && x > r.left - 24 && x < r.right + 24 && y > r.top - 24 && y < r.bottom + 24;
-      }, p);
+        return !b.hidden && (oq.read || oq.focus?.id === id || id === "mel") && x > r.left - 24 && x < r.right + 24 && y > r.top - 24 && y < r.bottom + 24;
+      }, { ...p, id });
       if (near) await page.click("#box .words");
       await g.touch(p.x, p.y);
       await page.waitForTimeout(60);

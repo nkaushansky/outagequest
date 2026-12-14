@@ -47,7 +47,9 @@ async function part(name, size, extra, fn) {
 async function office(g) {
   await g.act("cabinet", "use");
   await g.use("cable", "lock");
-  await g.choose("server in the closet");
+  // The other end's already in his hand.
+  await g.tap("rack");
+  await g.settle();
   await g.act("page", "use");
   await g.choose("Yes");
   await g.act("print", "use");
@@ -62,7 +64,11 @@ async function ad(g) {
   await g.choose("Never mind");
   await g.act("tag", "use");
   await g.act("robot", "talk");
-  await g.choose("40 Main Street");
+  ok(has(await g.choose("40 Main Street"), "You don't."), "the robot wants proof");
+  await g.choose("Never mind");
+  await g.act("number");
+  await g.act("robot", "talk");
+  await g.choose("It says so on the wall");
   await g.act("banner", "use");
   await g.use("boat", "frame");
   await g.use("tag", "frame");
@@ -79,14 +85,19 @@ await part("play: every ticket", "desktop", {}, async (g) => {
   await g.start();
   await g.act("door", "use");
   await g.act("hoodie", "use");
-  await g.act("ticket", "use");
   await g.act("cabinet", "use");
-  await g.use("cable", "lock");
-  await g.choose("Your mouth");
   await g.use("cable", "modem");
   await g.act("cable", "use");
+  await g.use("cable", "lock");
+  await g.tap("modem");
+  ok(has(await g.settle(), "private line"), "the wrong end of the wrong thing gets an answer");
+  ok((await g.see()).items.includes("end"), "and he's still holding it");
+  ok(has(await g.use("end", "lock"), "hoping you'd know"), "the door can't vouch for itself");
+  ok(has(await g.use("end", "mel"), "very old cloud"), "his mouth isn't the cloud");
+  await g.act("cable", "use");
   await g.use("cable", "rack");
-  await g.choose("front door lock");
+  await g.tap("lock");
+  ok(has(await g.settle(), "shortest internet"), "works from either end");
   await g.act("rack", "use");
   const dark = await g.act("door", "use");
   ok(has(dark, "very dark in here"), "the door notices the server's off");
@@ -97,7 +108,8 @@ await part("play: every ticket", "desktop", {}, async (g) => {
   await g.choose("Yes");
   await g.act("print", "use");
   await g.act("door", "use");
-  await g.act("door", "use");
+  const bye = await g.act("door", "use");
+  ok(bye.room === "street" && bye.items.includes("ticket"), "he doesn't leave without the ticket");
   await g.act("home", "use");
   ok((await g.see()).room === "office", "can go back home");
   await g.act("door", "use");
@@ -128,9 +140,11 @@ await part("die: every way", "desktop", {}, async (g) => {
     const s = await g.settle();
     ok(s.card === "death" && s.deaths.includes(id), `died: ${m.DEATHS[id].title}`, JSON.stringify(s));
     await g.page.click("#retry");
-    await g.page.waitForTimeout(700);
-    const t = await g.see();
-    ok(!t.card && !t.busy, "and got back up");
+    // However long this machine takes, he has to get up.
+    const up = await g.page.waitForFunction(() => !oq.busy && !document.querySelector(".card"), null, { timeout: 8000 }).catch(() => null);
+    await g.page.waitForTimeout(600);
+    const on = await g.page.evaluate(() => !oq.scene.mel.hidden && oq.scene.mel.x > oq.scene.cam && oq.scene.mel.x < oq.scene.cam + oq.scene.vw);
+    ok(up && on, "and got back up, where you can see him");
   };
   await g.start();
   await g.act("ups", "use");
@@ -159,7 +173,7 @@ await part("type: the whole thing", "desktop", {}, async (g) => {
   ok(has(await g.type("defenestrate"), "not sure what that means"), "says when it's lost");
   await g.type("open the file cabinet");
   await g.type("use cable on door");
-  await g.choose("server in the closet");
+  await g.type("plug other end into server");
   await g.type("edit status page");
   await g.choose("Yes");
   await g.type("take boat");
@@ -167,6 +181,7 @@ await part("type: the whole thing", "desktop", {}, async (g) => {
   await g.type("go outside");
   ok((await g.see()).room === "street", "out on the street");
   await g.type("take price tag");
+  await g.type("look at number 40");
   await g.type("talk to robot");
   await g.choose("40 Main Street");
   await g.type("take last day sign");

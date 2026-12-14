@@ -21,7 +21,7 @@ const VERBS: Record<Verb, string[]> = {
   look: ["look at", "look in", "look", "examine", "inspect", "read", "check", "x", "l"],
   use: ["use", "take", "get", "grab", "pick up", "steal", "open", "close", "push", "press", "pull", "turn on", "turn off",
     "switch on", "switch off", "shut off", "shut down", "power off", "power on", "touch", "wear", "put on", "unplug", "reboot",
-    "restart", "climb on", "climb", "stand on", "get in", "get on", "enter", "knock on", "knock", "edit", "change", "fix", "unlock", "hit", "kick", "pet", "cross", "step in", "stand in"],
+    "restart", "climb on", "climb", "stand on", "get in", "get on", "enter", "knock on", "knock", "edit", "change", "fix", "unlock", "hit", "kick", "pet", "ride", "shoot", "cross", "step in", "stand in"],
   talk: ["talk to", "talk with", "talk", "speak to", "speak with", "speak", "ask", "say hi to", "greet", "yell at", "argue with"],
   lick: ["lick", "taste", "eat", "drink", "bite", "kiss", "smell"],
 };
@@ -67,7 +67,8 @@ function find(words: string[], nouns: Noun[], kind?: Noun["kind"]): { noun: Noun
   return best ? { noun: best, fixed: best.phrase } : null;
 }
 
-export function parse(raw: string, nouns: Noun[]): Command {
+/** `hands` are the words on the buttons. If a button says it, typing it works. */
+export function parse(raw: string, nouns: Noun[], hands: string[] = []): Command {
   const w = norm(raw);
   const all = w.join(" ");
   if (!w.length || ["look", "l", "look around", "look room", "survey"].includes(all)) return { do: "survey" };
@@ -93,7 +94,7 @@ export function parse(raw: string, nouns: Noun[]): Command {
   let verb: Verb | null = null;
   let used = 0;
   for (const v of Object.keys(VERBS) as Verb[])
-    for (const s of VERBS[v]) {
+    for (const s of v === "use" ? [...VERBS.use, ...hands] : VERBS[v]) {
       const t = s.split(" ");
       if (t.length > used && t.every((x, i) => w[i] === x)) [verb, used] = [v, t.length];
     }

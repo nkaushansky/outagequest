@@ -1,26 +1,57 @@
 // Mel's office. Everything about the room is in this file: the script
 // first, then the drawing.
-import type { Entry, Room, Step, View } from "../types";
+import type { Doc, Entry, Room, Step, View } from "../types";
 import { INK, circ, deadCloud, g, mug, path, poly, rect, text, type XY } from "../art/kit";
 import { xray, ashes } from "../art/mel";
 
 // ------------------------------------------------------------- the script
 
+export const TICKET: Doc = {
+  style: "ticket", title: "TICKET 000417",
+  lines: [
+    "Opened by: Mel, IT support. Six years ago.",
+    "Subject: What if Walt goes on vacation?",
+    "There's an old computer in the basement at headquarters. Every other computer asks it for directions. Walt is the only person who knows how it works. Walt has started looking at brochures.",
+    "Priority: Urgent. Changed to Low. Changed to Fun.",
+  ],
+  foot: "CLOSED: WORKING AS INTENDED",
+};
+
+/** Nobody leaves the house without having read it. It's the whole story. */
+const readTicket: Step[] = [{ check: [{ if: "!ticket_read", do: [{ set: "ticket_read" }, { doc: TICKET }] }] }];
+
+/** Both ends out, and back in his pocket. */
+const unplug: Step[] = [
+  { clear: "end_door" }, { clear: "end_rack" }, { clear: "cable_door" }, { clear: "cable_modem" },
+  { lose: "end" }, { give: "cable" }, { sfx: "clunk" },
+];
+
+const goOut: Step[] = [
+  { check: [{ if: "has:end", do: [...unplug, "You get one step outside and stop. You're still plugged in. You go back and fix that."] }] },
+  { check: [{ if: "!ticket_taken", do: [
+    "You get one foot out the door, and go back for something on the corkboard.",
+    { walk: 256 }, { pose: "reach", ms: 500 }, ...readTicket,
+    { set: "ticket_taken" }, { give: "ticket" }, { sfx: "paper" }, { ticket: "ticket" },
+    "You've been right for six years. Today somebody's going to hear about it.",
+    { walk: 576 },
+  ] }] },
+  { go: "street" },
+];
+
 const tryDoor: Entry[] = [
-  { if: ["door_open", "!ticket_taken"], do: [
-    "On the way out you take the old ticket off the corkboard. You've been right for six years, and today somebody's going to hear about it.",
-    { set: "ticket_taken" }, { give: "ticket" }, { go: "street" },
-  ] },
-  { if: "door_open", do: [{ go: "street" }] },
+  { if: "door_open", do: goOut },
   { if: ["cable_door", "rack_off"], do: [
+    { ticket: "door" },
     ["door", "I'm plugged into something, but it isn't saying anything."],
     ["door", "Is this the cloud? It's very dark in here."],
   ] },
   { if: ["cable_door", "!page_yes"], do: [
+    { ticket: "door" },
     ["door", "Oh good, the cloud! Cloud, is everything OK?"],
     ["door", "It says NO. I knew it. Stay exactly where you are."],
   ] },
   { if: "cable_door", do: [
+    { ticket: "door" },
     ["door", "Oh good, the cloud! Cloud, is everything OK?"],
     ["door", "It says YES. That's such a relief. It's been an awful morning."],
     { sfx: "unlock" }, { set: "door_open" }, { ticket: "out" },
@@ -30,7 +61,7 @@ const tryDoor: Entry[] = [
   { seq: [
     [
       { set: "door_asked" }, { ticket: "door" },
-      ["door", "Good morning! Before I open, I just need to ask the cloud if everything's OK."],
+      ["door", "Good morning, Mel Home Two! Before I open, I just need to ask the cloud if everything's OK."],
       { sfx: "think" }, { wait: 900 },
       ["door", "The cloud isn't answering. For your safety, you live here now."],
       "You bought a lock that needs the internet to open. You liked the little face.",
@@ -42,22 +73,37 @@ const tryDoor: Entry[] = [
   ] },
 ];
 
-const plugDoor: Step[] = [
-  "One end fits the port under the lock. There's plenty left over. Where does the other end go?",
-  { ask: [
-    { say: "The server in the closet", do: [
-      { lose: "cable" }, { set: "cable_door" }, { sfx: "clunk" }, { ticket: "wire" },
-      "The front door is now connected to your closet. It's the shortest internet in the world.",
-    ] },
-    { say: "The modem", do: ["You give the door its own private line to an internet that isn't there. It says thank you. You unplug it again."] },
-    { say: "Your mouth", do: [
-      ["door", "Hello? Who's this?"],
-      "You make a noise like a modem. It's a good noise.",
-      ["door", "I'm detecting a very old cloud."],
-      { ticket: "dialup" },
-      "You take the cable out of your mouth. You both need a minute.",
-    ] },
+// The cable has two ends, and he has to decide about both of them.
+
+const connected: Step[] = [
+  { lose: "end" }, { clear: "end_door" }, { clear: "end_rack" }, { set: "cable_door" }, { sfx: "clunk" }, { ticket: "wire" },
+  "The front door is now connected to your closet. It's the shortest internet in the world.",
+];
+const cableInDoor: Step[] = [
+  { lose: "cable" }, { set: "end_door" }, { give: "end" }, { hold: "end" }, { sfx: "clunk" },
+  ["door", "Ooh. Something's in my port."],
+  "One end's in the door. The other end's in your hand, and the door's waiting to see who it is.",
+];
+const endInDoor: Entry[] = [
+  { if: "end_rack", do: connected },
+  { do: [
+    "You plug the other end into the same door.",
+    ["door", "Hello! Is everything OK?"], ["door", "I don't know. I was hoping you'd know."],
+    "You take that end back out.",
   ] },
+];
+
+/** What the door makes of whoever's on the other end. For Mel, and his mouth. */
+export const mouth: Entry[] = [
+  { if: "end_door", do: [
+    "You put the other end in your mouth.",
+    ["door", "Hello? Who's this?"],
+    "You make a noise like a modem. It's a good noise.",
+    ["door", "I'm detecting a very old cloud."],
+    { ticket: "dialup" },
+    "You take the cable out of your mouth. You both need a minute.",
+  ] },
+  "You put the end in your mouth. The server asks if everything's OK. You'd rather not say.",
 ];
 
 const office: Room = {
@@ -68,7 +114,7 @@ const office: Room = {
   start: { x: 430, y: 332 },
   music: "office",
   view: {
-    worn: "worn", rackOff: "rack_off", drawer: "drawer", cableModem: "cable_modem", cableDoor: "cable_door",
+    worn: "worn", rackOff: "rack_off", drawer: "drawer", cableModem: "cable_modem", cableDoor: "cable_door", endDoor: "end_door", endRack: "end_rack",
     noBoat: "boat_taken", noTicket: "ticket_taken", yes: "page_yes", open: "door_open",
   },
   ways: { out: "door", right: "door", back: "door" },
@@ -108,18 +154,10 @@ const office: Room = {
       name: "old ticket", also: ["ticket", "printout", "help desk ticket"], if: "!ticket_taken", stand: 256, hand: "Take",
       look: [{ do: [
         "A help desk ticket. It's the only one you ever printed.",
-        { doc: {
-          style: "ticket", title: "TICKET 000417",
-          lines: [
-            "Opened by: Mel, IT support. Six years ago.",
-            "Subject: What if Walt goes on vacation?",
-            "There's an old computer in the basement at headquarters. Every other computer asks it for directions. Walt is the only person who knows how it works. Walt has started looking at brochures.",
-            "Priority: Urgent. Changed to Low. Changed to Fun.",
-          ],
-          foot: "CLOSED: WORKING AS INTENDED",
-        } },
+        { set: "ticket_read" }, { doc: TICKET },
       ] }],
       use: [{ do: [
+        ...readTicket,
         { set: "ticket_taken" }, { give: "ticket" }, { sfx: "paper" }, { ticket: "ticket" },
         "You take the ticket down. You've been right for six years, and you'd like somebody to know.",
       ] }],
@@ -151,7 +189,10 @@ const office: Room = {
         "You plug straight into the modem, skipping the router, the extender, and the extender for the extender.",
         "Nothing. It isn't your computer. It isn't your house. It's everybody.",
         "It's been a while since you had something in common with everybody.",
-      ] }] },
+      ] }], end: [
+        { if: "end_door", do: ["You give the door its own private line to an internet that isn't there. It says thank you. You unplug it again."] },
+        "You plug the server into the modem. Now two things don't have internet. You unplug it again.",
+      ] },
       talk: "You ask the modem how it's doing. It's red.",
       lick: "Warm plastic. The fourth light blinks. You're not going to think about that.",
     },
@@ -184,6 +225,7 @@ const office: Room = {
         "You refresh. You refresh. You've lost six minutes, and you've never felt more at work.",
       ] }],
       lick: "Warm. You'd rather not say how you knew it would be.",
+      with: { end: "That's only the screen. Screens just repeat what they've heard. The server's in the closet." },
     },
     page: {
       name: "status page", also: ["page", "third monitor", "status", "website", "right monitor"], stand: 372, hand: "Edit",
@@ -206,11 +248,12 @@ const office: Room = {
           ] },
         ] },
       ],
+      with: { end: "That's only the screen. The page itself lives on the server in the closet, and so does the part you can plug into." },
     },
     mugs: {
       name: "mugs", also: ["mug", "coffee", "coffee mugs", "garden", "cups", "coffee mug"], stand: 250,
       look: [{ loop: [
-        "You count twenty mugs. You live alone.",
+        "You count twenty mugs, including the one in your hand. You live alone.",
         "One of them has grown a small garden. It waves. You don't wave back. Waving back is how it got so comfortable.",
       ] }],
       use: "You pick the least alive one and take a sip. It's from March. It was a good March.",
@@ -263,17 +306,16 @@ const office: Room = {
         { if: "rack_off", do: [{ clear: "rack_off" }, { sfx: "on" }, "You turn it back on. Eleven fans start up, and you feel less alone."] },
         { do: [{ set: "rack_off" }, { sfx: "off" }, { ticket: "rack" }, "You turn off the server. That was the last working website in the world, and you did it with your thumb."] },
       ],
-      with: { cable: [{ do: [
-        "One end fits the server. The other end is still in your hand. Where does it go?",
-        { ask: [
-          { say: "The front door lock", if: { any: ["lock_seen", "door_asked"] }, do: [
-            { lose: "cable" }, { set: "cable_door" }, { sfx: "clunk" }, { ticket: "wire" },
-            "The front door is now connected to your closet. It's the shortest internet in the world.",
-          ] },
-          { say: "The modem", do: ["You plug the server into the modem. Now two things don't have internet. You unplug it again."] },
-          { say: "Back in your pocket", do: ["You put it away. Nobody saw that."] },
-        ] },
-      ] }] },
+      with: {
+        cable: [{ do: [
+          { lose: "cable" }, { set: "end_rack" }, { give: "end" }, { hold: "end" }, { sfx: "clunk" },
+          "One end's in the server. In your hand is the other end of the last working website in the world.",
+        ] }],
+        end: [
+          { if: "end_door", do: connected },
+          "You plug the server into itself. It asks if everything's OK, and it agrees with itself completely. You take that end back out.",
+        ],
+      },
       lick: "You lick the server. It's running six degrees warmer now. It's never had a visitor.",
     },
     ups: {
@@ -283,7 +325,7 @@ const office: Room = {
         "There's a sticker on it that says DO NOT OPEN. Under that there's a second sticker that says SERIOUSLY, MEL.",
       ] }],
       use: [{ seq: [
-        [{ sfx: "beep" }, "There's a sticker on it that says DO NOT OPEN. Under that there's a second sticker that says SERIOUSLY, MEL. It's the only thing in town that gets your name right."],
+        [{ sfx: "beep" }, "There's a sticker on it that says DO NOT OPEN. Under that there's a second sticker that says SERIOUSLY, MEL. You don't remember putting up either one."],
         [{ scene: "zap" }, { die: "ups" }],
       ] }],
       talk: [{ do: [{ sfx: "beep" }, "You ask it to stop. It beeps. That was a no."] }],
@@ -304,7 +346,20 @@ const office: Room = {
       look: "The robot vacuum lost its connection halfway across the rug. It can see its dock from here. It's waiting for permission to go home.",
       use: "You give it a push. It says 'Please don't help' in a pleasant voice.",
       talk: "You tell it that it's doing a great job. It isn't, but it's early.",
+      with: {
+        cable: "You look for somewhere to plug it in. The vacuum holds very still, like a dog at the vet.",
+        end: [
+          { if: "end_door", do: [["door", "Cloud! Is everything OK?"], "The vacuum turns in a slow circle.", ["door", "I'm going to need a yes or a no."]] },
+          "You look for somewhere to plug it in. The vacuum holds very still, like a dog at the vet.",
+        ],
+      },
       lick: "You're not sure which one of you just got cleaned.",
+    },
+    dock: {
+      name: "vacuum dock", also: ["dock", "charger", "charging dock"], stand: 262,
+      look: "The vacuum's dock. It's four feet from the vacuum, and it doesn't know where it is either.",
+      use: "You carry the vacuum over to its dock. It says 'Location not found' and drives back to the middle of the rug.",
+      lick: "It tingles. It thinks you're home.",
     },
     rug: {
       name: "rug", also: ["carpet", "floor"],
@@ -318,30 +373,28 @@ const office: Room = {
       lick: "Moth.",
     },
     cable: {
-      name: "plugged-in cable", also: ["cable", "wire", "network cable", "blue cable"], if: { any: ["cable_modem", "cable_door"] }, hand: "Unplug",
+      name: "plugged-in cable", also: ["cable", "wire", "network cable", "blue cable"], if: { any: ["cable_modem", "cable_door", "end_door", "end_rack"] }, hand: "Unplug",
       look: [
+        { if: { any: ["end_door", "end_rack"] }, say: "One end's plugged in. The other end's in your hand, waiting to be told." },
         { if: "cable_door", say: "The cable runs from the server to the front door. As far as the door knows, that's the cloud." },
         "Fourteen feet of your own handiwork, carrying nothing at all, perfectly.",
       ],
       use: [
-        { if: "door_open", say: "The door's happy. You leave it plugged into whatever it thinks this is." },
-        { do: [{ clear: "cable_door" }, { clear: "cable_modem" }, { give: "cable" }, { sfx: "clunk" }, "You unplug it at both ends and coil it up. You're very good at coiling."] },
+        { if: ["door_open", "cable_door"], do: [...unplug, "You unplug the door and coil up the cable. The door doesn't notice. It's already made up its mind."] },
+        { do: [...unplug, "You unplug it and coil it up. You're very good at coiling."] },
       ],
     },
     lock: {
       name: "smart lock", also: ["lock", "face", "port", "door lock"], stand: 576, person: true, hand: "Press",
-      look: [{ do: [
-        { set: "lock_seen" },
-        "A smart lock with a little face. There's a network port underneath, for plugging the cloud in directly. The manual says nobody's ever needed to.",
-      ] }],
+      look: "A smart lock with a little face. There's a network port underneath, for plugging the cloud in directly. The manual says it's decorative.",
       use: tryDoor,
       talk: [{ if: "door_open", do: [["door", "Everything's OK! I have it in writing."]] }, { loop: [[["door", "Hi! I'm your door."]], [["door", "Still your door!"]]] }],
       topics: [],
-      with: { cable: [{ do: plugDoor }], "*": [{ do: [["door", "That isn't the cloud."]] }] },
+      with: { cable: [{ do: cableInDoor }], end: endInDoor, "*": [{ do: [["door", "That isn't the cloud."]] }] },
       lick: [{ do: [["door", "Thank you for your feedback."]] }],
     },
     door: {
-      name: "front door", also: ["door", "exit", "way out", "outside"], stand: 576, hand: "Open",
+      name: "front door", also: ["door", "exit", "way out", "outside"], stand: 576, hand: [{ if: "door_open", say: "Go out" }, { say: "Open" }],
       look: [
         { if: "door_open", say: "An open door, with a whole town behind it." },
         "The front door, and past it, the outdoors. You've heard good things.",
@@ -349,7 +402,7 @@ const office: Room = {
       use: tryDoor,
       talk: [{ do: [["door", "Hi! I'm your door."]] }],
       topics: [],
-      with: { cable: [{ do: plugDoor }], "*": [{ do: [["door", "That isn't the cloud."]] }] },
+      with: { cable: [{ do: cableInDoor }], end: endInDoor, "*": [{ do: [["door", "That isn't the cloud."]] }] },
       lick: [{ do: [["door", "Thank you for your feedback."]] }],
     },
   },
@@ -374,7 +427,21 @@ const office: Room = {
     },
   },
   draw, light, fore,
-  fx(c, t, v) {
+  fx(c, t, v, mel) {
+    // He's holding the other end, so it goes where he goes.
+    if (v.endDoor || v.endRack) {
+      const [x, y] = v.endDoor ? [600, 180] : [510, 250];
+      const hx = mel.x + (mel.flip ? -27 : 27), hy = mel.y - 60;
+      c.lineCap = "round";
+      for (const [w, ink] of [[5.4, "#150d24"], [2.6, "#3fa9ff"]] as const) {
+        c.lineWidth = w;
+        c.strokeStyle = ink;
+        c.beginPath();
+        c.moveTo(x, y);
+        c.bezierCurveTo(x - 2, 360, hx + (x > hx ? 30 : -30), 380, hx, hy);
+        c.stroke();
+      }
+    }
     // Every red light in here blinks together. It's the only teamwork.
     if (t % 1100 > 550) {
       c.fillStyle = "#3a1a2c";
@@ -420,6 +487,7 @@ office.things.door!.topics = office.things.lock!.topics = [
   ] },
   { say: "How do you know it's really the cloud?", do: [["door", "It's on the other end of the wire. Who else would it be?"]] },
   { say: "What if there's a fire?", do: [["door", "Then everything wouldn't be OK, would it."]] },
+  { say: "Why do you call me Mel Home Two?", if: "door_asked", do: [["door", "It's the name on the wifi."], ["door", "Do you have another one?"]] },
   { say: "I own you.", do: [["door", "You own a license to me."], ["door", "It's a nice license."]] },
 ];
 
@@ -501,7 +569,9 @@ function desk(){
   return g('desk',s);
 }
 function mugs(){
-  let s=mug(212,203,'#e0a33a',.95)+mug(229,201,'#2f8f83',.85)+mug(247,204,'#d8413a',1,`<g class="steam"><path d="M-2,-19 q3,-4 0,-8 q-3,-4 0,-8" fill="none" stroke="#fff" stroke-width="1.5" opacity=".0"/></g>`)+mug(375,201,'#6d5bd0',.9)+mug(392,203,'#eee2cf',1)+mug(410,200,'#d8413a',.8);
+  // Nineteen, and the one in his hand makes twenty. Somebody will count.
+  let s=mug(194,199,'#8be0d0',.8)+mug(263,199,'#eee2cf',.8)+mug(428,199,'#2f8f83',.8)+mug(462,48,'#6d5bd0',.75)+mug(482,47,'#e0a33a',.8)+mug(503,46,'#d8413a',.75)+mug(127,170,'#d8413a',.7)+mug(184,151,'#2f8f83',.72)+mug(116,284,'#eee2cf',.95)+mug(556,268,'#e0a33a',.85)+mug(361,198,'#e0a33a',.75);
+  s+=mug(212,203,'#e0a33a',.95)+mug(229,201,'#2f8f83',.85)+mug(247,204,'#d8413a',1,`<g class="steam"><path d="M-2,-19 q3,-4 0,-8 q-3,-4 0,-8" fill="none" stroke="#fff" stroke-width="1.5" opacity=".0"/></g>`)+mug(375,201,'#6d5bd0',.9)+mug(392,203,'#eee2cf',1)+mug(410,200,'#d8413a',.8);
   s+=mug(150,152,'#eee2cf',.75)+mug(167,151,'#e0a33a',.8);
   // the one achieving self-governance
   s+=`<g transform="translate(392,203)"><path d="M-5,-15 q-2,-6 1,-8 M0,-15 q1,-8 4,-9 M4,-15 q3,-4 6,-4" stroke="#8fcf5a" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="-4" cy="-24" r="2.2" fill="#8fcf5a"/><circle cx="4.6" cy="-25" r="2.4" fill="#b6e36f"/></g>`;
@@ -518,6 +588,7 @@ function cabinet(open: boolean){
   s+=path('M98,168 l3,-11 h14 l2,10z','#c4633f',{s:1.8})+path('M108,157 q-3,-14 -12,-13 M108,157 q1,-18 8,-20 M109,157 q5,-9 13,-6','none',{s:2.6,sc:'#8a7a4a'});
   return g('cabinet',s);
 }
+function dock(){return g('dock',poly([[224,236],[262,235],[264,255],[223,256]],'#2d2640',{s:2.2})+poly([[223,256],[264,255],[270,262],[217,263]],'#4b4566',{s:2.2})+path('M245,239 l-6,8 h5 l-2,6 l7,-8 h-5z','#ffd166',{s:.8}))}
 function rack(off: boolean){
   let s=poly([[452,56],[526,52],[530,240],[456,243]],'#0f0a1a',{s:2.6})+poly([[446,50],[532,45],[531,54],[452,58]],'#7a4a3c',{s:2});
   s+=poly([[462,66],[519,63],[522,234],[465,237]],'#2a2342',{s:2});
@@ -569,6 +640,9 @@ const wire=(d: string,ends: XY[])=>path(d,'none',{s:5.4})+path(d,'none',{s:2.6,s
 function cable(v: View){
   if(v.cableModem) return g('cable',wire('M336,66 C352,104 378,98 372,78 S432,66 440,104 S442,150 420,148',[[336,67],[417,148]]));
   if(v.cableDoor) return g('cable',wire('M506,226 C508,262 548,268 566,252 S596,206 598,176 S606,150 612,144',[[506,222],[612,142]]));
+  // The other end's in his hand. See fx.
+  if(v.endDoor) return g('cable',wire('M612,144 C608,152 600,166 600,180',[[612,142]]));
+  if(v.endRack) return g('cable',wire('M506,226 C507,234 509,242 510,250',[[506,222]]));
   return '';
 }
 function ticket(){
@@ -589,8 +663,8 @@ function draw(o: View): string {
   // rug
   s+=g('rug',circ(332,307,186,'#2f6f7a',{ry:38,s:2.6})+circ(332,306,163,'none',{ry:30,s:3,sc:'#f0b45a'})+circ(332,306,152,'none',{ry:26.5,s:1.4,sc:'#e2604f'}));
   s+=windowG()+corkboard()+(o.noTicket?'':ticket())+shelf()+modem()+sailboat(!!o.noBoat)+cabinet(!!o.drawer)+rack(!!o.rackOff)+coat()+door(!!o.open)+lock();
-  s+=ups()+desk()+monitors()+page(o)+mugs()+chair()+(o.worn?'':hoodieOnChair())+basket()+cable(o)+roomba();
+  s+=ups()+dock()+desk()+monitors()+page(o)+mugs()+chair()+(o.worn?'':hoodieOnChair())+basket()+cable(o)+roomba();
   return s;
 }
 function light(o: View): string {return `<ellipse cx="308" cy="160" rx="250" ry="150" fill="url(#glow)"/><ellipse cx="135" cy="150" rx="120" ry="130" fill="url(#warm)" opacity=".55"/><polygon points="97,160 178,152 300,352 120,360" fill="#ffc46b" opacity=".09"/>${o.rackOff?'':'<ellipse cx="494" cy="150" rx="80" ry="120" fill="url(#green)"/>'}${o.yes&&!o.rackOff?'<ellipse cx="392" cy="160" rx="90" ry="80" fill="url(#green)"/>':''}${o.open?'<polygon points="592,70 634,50 634,322 560,352 440,346" fill="#ffc46b" opacity=".2"/>':''}`}
-function fore(): string {return `<rect x="0" y="0" width="640" height="360" fill="url(#vig)"/><path d="M-10,360 V326 Q30,318 66,330 L70,360Z" fill="#120a22"/><g transform="translate(26,332) scale(2.1)">${path('M7,-10 q7,0 6,5 q-1,5 -7,4','none',{s:3,sc:'#120a22'})}<path d="M-7,-14 L7,-14 L6,4 L-6,4Z" fill="#120a22"/><path d="M-7,-14 h14" stroke="#c83a4a" stroke-width="1.2"/></g>`}
+function fore(): string {return `<rect x="0" y="0" width="640" height="360" fill="url(#vig)"/>`}

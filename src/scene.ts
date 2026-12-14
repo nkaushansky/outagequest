@@ -176,6 +176,9 @@ export class Scene {
     this.shown = { mel: {} };
     this.over = this.under = this.behind = null;
     this.offstage.clear();
+    this.panTo = null;
+    this.panning?.ok();
+    this.panning = null;
     Object.assign(this.mel, { ...at, tx: at.x, ty: at.y, pose: "", hidden: false, worn });
     this.actorHits.clear();
     this.fit();
@@ -317,6 +320,14 @@ export class Scene {
     return { x: (e.clientX - r.left) / k + this.cam, y: (e.clientY - r.top) / k };
   }
 
+  /** What's under a spot on the page, if the picture's there at all. */
+  point(px: number, py: number): { x: number; y: number; id: string | null } | null {
+    const r = this.canvas.getBoundingClientRect();
+    if (px < r.left || px > r.right || py < r.top || py > r.bottom) return null;
+    const k = r.height / H, x = (px - r.left) / k + this.cam, y = (py - r.top) / k;
+    return { x, y, id: this.pick(x, y) };
+  }
+
   private down(e: PointerEvent): void {
     if (!e.isPrimary || e.button !== 0) return;
     this.press = { id: e.pointerId, x: e.clientX, y: e.clientY, cam: this.cam, moved: false };
@@ -415,6 +426,7 @@ export class Scene {
       hide: (id, h) => void (h ? this.offstage.add(id) : this.offstage.delete(id)),
       pose: (n, ms) => this.pose(n, ms),
       melAt: () => ({ x: this.mel.x, y: this.mel.y }),
+      mel: (pose) => mel({ pose, worn: this.mel.worn }),
       moveMel: (x, y) => Object.assign(this.mel, { x, y, tx: x, ty: y }),
       wait: this.sleep,
       art: (svg, box) => raster(svg, box, this.scale),
@@ -498,7 +510,7 @@ export class Scene {
     c.drawImage(bg, 0, 0, room.width, H);
     const t = this.still ? 0 : now;
     c.save();
-    room.fx?.(c, t, this.view);
+    room.fx?.(c, t, this.view, this.mel);
     c.restore();
     if (this.behind) this.behind.fn(c, Math.max(0, now - this.behind.t0));
     for (const a of room.actors ?? []) {

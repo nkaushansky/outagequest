@@ -44,6 +44,7 @@ use: [{ do: [{ set: "taken" }, { give: "boat" }, { sfx: "paper" }, "You take the
 | `"A line."` | the narrator |
 | `["merle", "Morning."]` | somebody in `PEOPLE` |
 | `{ set }` `{ clear }` `{ give }` `{ lose }` | change something |
+| `{ hold: "item" }` | put it in his hand, so the next tap uses it |
 | `{ ticket: "id" }` | points. Each id counts once, and the total counts itself |
 | `{ ask: [{ say, if, do }] }` | the player has to pick |
 | `{ check: [...] }` | decide now, with what's just changed |
@@ -58,7 +59,8 @@ change the picture first, or after it to change it as it's said.
 
 Other parts of a thing: `with` (an item used on it, `"*"` catches the rest),
 `topics` (conversation, offered after `talk`), `stand` (where Mel stands, so he
-isn't in front of what he's looking at), `hand` (what the Use button says),
+isn't in front of what he's looking at, or what's about to change), `hand` (what
+the Use button says, or a list if it changes),
 `also` (other words for people who type).
 
 ## Drawing

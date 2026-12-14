@@ -10,7 +10,7 @@ const eyes = (x1: number, x2: number, y: number, r: number, o: { lid?: string; d
 
 // ---- Merle. Fences, mostly. --------------------------------------------
 
-export function merle(o: { talk?: boolean; blink?: boolean; arm?: boolean } = {}): string {
+export function merle(o: { talk?: boolean; blink?: boolean } = {}): string {
   const skin = "#e0a27c", dark = "#bd7a58", hair = "#d9d4de";
   let t = path("M-46,40 Q-46,-2 -16,-9 L16,-9 Q46,-2 46,40Z", "#5f7f95", { s: 2.6 });
   t += path("M18,-8 Q44,-1 45,40 L24,40Z", "#3f5b70", { s: 0, x: 'opacity=".8"' }) + path("M-17,-10 L-3,10 L-24,12 Q-27,0 -17,-10Z", "#c99a62", { s: 2.2 }) + path("M17,-10 L3,10 L24,12 Q27,0 17,-10Z", "#b98850", { s: 2.2 });
@@ -27,9 +27,13 @@ export function merle(o: { talk?: boolean; blink?: boolean; arm?: boolean } = {}
   // The cap came free with something in 1991.
   t += path("M-24,-48 Q-26,-76 0,-77 Q26,-76 24,-48 Q0,-57 -24,-48", "#4f8a4c", { s: 2.6 }) + path("M-11,-72 q11,-5 22,0 l1,17 q-12,-3 -24,0z", "#f3ead2", { s: 1.6 }) + text("SEED", 0, -60, 7.4, "#4f8a4c", { align: "middle" });
   t += path("M-29,-45 Q-4,-60 31,-46 Q38,-41 29,-40 Q0,-51 -25,-40 Q-33,-41 -29,-45", "#3c6f3a", { s: 2.4 });
-  if (o.arm) t += path("M-40,14 Q-58,20 -56,40 L-24,46 L-20,30Z", "#5f7f95", { s: 2.6 }) + path("M-56,36 q-12,0 -11,8 q2,8 15,6 l8,-6z", skin, { s: 2.2 });
   return t;
 }
+
+/** His arm, hanging out of the truck. Same collar as the rest of him. */
+export const merlesArm = (): string =>
+  path("M-37,21 q-3,16 9,17 q12,0 9,-15z", "#e0a27c", { s: 2.4 }) + path("M-29,30 v7 M-24,30 v6", "none", { s: 1.8, sc: "#bd7a58" }) +
+  path("M-38,-9 H-8 Q-8,8 -15,24 Q-27,28 -40,23 Q-46,6 -38,-9Z", "#5f7f95", { s: 2.6 }) + path("M-39,17 Q-27,22 -14,18", "none", { s: 2, sc: "#3f5b70" });
 
 // ---- Brayden. VP of Incident Excellence. --------------------------------
 
@@ -119,13 +123,25 @@ export function robot(o: { done?: boolean; talk?: boolean; face?: boolean } = {}
   let t = circ(0, 1, 36, INK, { ry: 5, s: 0, x: 'opacity=".4"' });
   t += path("M24,-40 V-92", "none", { s: 3 }) + path("M24,-92 l20,6 l-20,7z", o.done ? "#35c2ae" : "#ff8a3a", { s: 2 });
   for (const x of [-20, 1, 21]) t += circ(x, -7, 8, "#2d2640", { s: 2.4 }) + circ(x, -7, 3, "#8d82a8", { s: 1.2 });
-  if (o.done) t += path("M-30,-44 L-36,-74 L26,-78 L30,-46Z", "#d7e3ee", { s: 2.4 }) + path("M-14,-46 q-3,-12 12,-13 q18,0 17,13z", "#e9d3a6", { s: 2 }) + path("M-12,-47 q0,-5 6,-7 l4,8z", "#c9ccd6", { s: 1.6 });
+  if (o.done) t += path("M-30,-44 L-37,-72 L15,-75 L20,-46Z", "#d7e3ee", { s: 2.4 });
   t += path("M-31,-42 q0,-5 5,-5 h52 q5,0 5,5 l-2,28 q-1,4 -5,4 h-48 q-4,0 -5,-4z", "#f4f8fc", { s: 2.8 }) + path("M-31,-38 h62", "none", { s: 3.4, sc: "#ff8a3a" });
   // Facing the wall, so this is its back.
   if (o.face) t += rect(-20, -34, 40, 18, "#173a4a", { s: 2, x: 'rx="5"' }) + circ(-9, -25, 3, "#7df3e1", { s: 0 }) + circ(9, -25, 3, "#7df3e1", { s: 0 }) + (o.talk ? circ(0, -21, 3.4, "#7df3e1", { s: 0, ry: 2.4 }) : "");
-  else t += rect(-19, -33, 38, 15, o.done ? "#2fb574" : "#fff", { s: 1.8, x: 'rx="2"' }) + text(o.done ? "DONE" : "FOR: 40", 0, -22.4, o.done ? 11 : 7.8, o.done ? "#fff" : INK, { align: "middle" });
+  else t += rect(-19, -33, 38, 15, o.done ? "#2fb574" : "#fff", { s: 1.8, x: 'rx="2"' }) + text(o.done ? "DONE" : "FOR: 40", 0, o.done ? -22.2 : -22.4, o.done ? 10 : 7.8, o.done ? "#fff" : INK, { align: "middle" });
   return t;
 }
+
+/** What it was all for. Sits in the robot's open top. */
+export const burrito = (): string =>
+  path("M-23,-46 L-19,-58 Q-6,-66 7,-61 Q13,-57 12,-46Z", "#e9d3a6", { s: 2 }) + path("M-23,-46 L-19,-58 Q-12,-62 -5,-63 L-8,-57 L-3,-53 L-8,-46Z", "#c9ccd6", { s: 1.8 }) + path("M-18,-55 l4,3 M-13,-59 l2,4 M-19,-49 l5,0", "none", { s: 1.2, sc: "#8d95b5" }) + path("M2,-57 l3,2 M7,-54 l2,2 M1,-50 l3,1", "none", { s: 1.6, sc: "#b98a4a" });
+
+/** The dog. Called shotgun. Collar at (0, 0). */
+export const dog = (o: { pant?: boolean; blink?: boolean } = {}): string =>
+  path("M-11,12 Q-13,-4 -6,-8 H7 Q13,-2 12,12Z", "#f3ead2", { s: 2.2 }) + path("M-10,-3 q10,5 20,0", "none", { s: 3, sc: "#c83a4a" }) +
+  path("M-12,-20 Q-12,-33 1,-33 Q11,-33 12,-24 L22,-20 Q25,-16 21,-13 L11,-9 Q-2,-5 -9,-11 Q-12,-14 -12,-20", "#f3ead2", { s: 2.2 }) +
+  path("M-5,-33 Q-19,-36 -18,-20 Q-16,-12 -10,-14 Q-5,-20 -5,-33", "#8a5636", { s: 2.2 }) + path("M17,-21 q7,-1 6,3 q-2,3 -6,1z", INK, { s: 1 }) +
+  (o.blink ? path("M3,-23 h6", "none", { s: 2.2 }) : circ(6, -23, 2.4, INK, { s: 0 }) + circ(6.8, -23.8, 0.8, "#fff", { s: 0 })) +
+  (o.pant ? path("M12,-11 q1,9 5,8 q4,-1 2,-10z", "#ff8fa3", { s: 1.6 }) : path("M10,-11 q6,1 10,-3", "none", { s: 1.8 }));
 
 /** Same-day. Nobody's driving. Faces left, wheels at y = 0. About 400 x 190. */
 export const van = (): string =>

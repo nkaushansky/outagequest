@@ -16,6 +16,8 @@ export type Step =
   | { clear: string }
   | { give: string }
   | { lose: string }
+  /** Put something from his pocket in his hand, ready to use on the next tap. */
+  | { hold: string }
   /** Award a ticket, once ever. */
   | { ticket: string }
   | { die: string }
@@ -62,8 +64,8 @@ export interface Thing {
   if?: Cond;
   /** Where Mel stands to touch it (x). Defaults to near where you tapped. */
   stand?: number;
-  /** Label for the hand button. Default "Use". */
-  hand?: string;
+  /** Label for the hand button. Default "Use". First one that fits. */
+  hand?: string | { if?: Cond; say: string }[];
   person?: boolean;
   look: Response;
   use?: Response;
@@ -82,6 +84,8 @@ export interface Item {
   icon: string;
   look: Response;
   lick?: Response;
+  /** Tried on something that has no opinion about it. */
+  miss?: Response;
 }
 
 export interface Doc {
@@ -127,6 +131,8 @@ export interface Stage {
   hide(actor: string, hidden: boolean): void;
   pose(name: string, ms: number): void;
   melAt(): { x: number; y: number };
+  /** A drawing of Mel in whatever he's wearing. */
+  mel(pose?: "phone" | "reach"): string;
   moveMel(x: number, y: number): void;
   wait(ms: number): Promise<void>;
   sfx(name: string): void;
@@ -149,7 +155,7 @@ export interface Room {
   fore?(v: View): string;
   actors?: Actor[];
   /** Small living details, drawn every frame in world units. */
-  fx?(c: CanvasRenderingContext2D, t: number, v: View): void;
+  fx?(c: CanvasRenderingContext2D, t: number, v: View, mel: { x: number; y: number; flip: boolean }): void;
   music?: string;
   enter?: Entry[];
   survey: Response;

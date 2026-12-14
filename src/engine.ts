@@ -19,11 +19,13 @@ function countTickets(): Set<string> {
     if (Array.isArray(v)) v.forEach(dig);
     else if (v && typeof v === "object")
       for (const [k, x] of Object.entries(v)) {
-        if (k === "ticket" && typeof x === "string") found.add(x);
+        // In a `with`, "ticket" is the piece of paper.
+        if (k === "with") dig(Object.values(x as object));
+        else if (k === "ticket" && typeof x === "string") found.add(x);
         else dig(x);
       }
   };
-  dig(ROOMS);
+  dig([ROOMS, MEL]);
   return found;
 }
 
@@ -39,9 +41,13 @@ export class Engine {
   /** On his way to do something. Another tap changes his mind. */
   private going = false;
   private focus: Focus = null;
+  /** What the hand button says right now. */
+  private grip = "";
   private armed: string | null = null;
   private snap: Snapshot;
   private low = false;
+  /** He's been tapping through pages, so the next tap is just to put them away. */
+  private read = false;
   private tapped = { id: "", at: 0 };
   private quiet = 0;
   /** Set by main: what "back to the title" does. */
@@ -57,7 +63,7 @@ export class Engine {
         if (down && this.free) this.ui.hide();
         this.scene.key(k, down && this.free);
       },
-      dismiss: () => this.free && this.ui.hide(),
+      dismiss: (x, y) => this.through(x, y),
     }, PEOPLE);
     this.scene = new Scene(this.ui.stage, {
       tap: (x, y, id) => this.tap(x, y, id),
@@ -152,15 +158,21 @@ export class Engine {
     return n.charAt(0).toUpperCase() + n.slice(1);
   }
 
+  private hand(t: Thing): string {
+    const h = t.hand ?? "Use";
+    return typeof h === "string" ? h : h.find((o) => passes(o.if, this.state))?.say ?? "Use";
+  }
+
   private setFocus(f: Focus): void {
     this.focus = f;
+    this.grip = f?.kind === "thing" ? this.hand(this.thing(f.id)!) : "";
     if (!f) return this.ui.idle();
     if (f.kind === "item") {
       const name = ITEMS[f.id]!.name;
       return this.ui.focus(name.charAt(0).toUpperCase() + name.slice(1), [["look", "Look"], ["lick", "Lick"]], "Tap what it's for");
     }
     const t = this.thing(f.id)!;
-    const verbs: [Verb, string][] = [["look", "Look"], ["use", t.hand ?? "Use"], ["talk", "Talk"], ["lick", "Lick"]];
+    const verbs: [Verb, string][] = [["look", "Look"], ["use", this.grip], ["talk", "Talk"], ["lick", "Lick"]];
     this.ui.focus(this.label(f.id), verbs);
   }
 
@@ -205,6 +217,15 @@ export class Engine {
     void this.command(id, twice ? "use" : "look", x, y);
   }
 
+  /** He tapped the words. If they were covering something, he meant that. */
+  private through(x: number, y: number): void {
+    if (!this.free) return;
+    const p = this.read ? null : this.scene.point(x, y);
+    const same = this.focus?.kind === "thing" && this.focus.id === p?.id;
+    if (p?.id && !same && !["mel", "sky", "rug", "road"].includes(p.id)) this.tap(p.x, p.y, p.id);
+    else this.ui.hide();
+  }
+
   private press(v: Verb): void {
     this.sound.wake();
     const f = this.focus;
@@ -246,7 +267,8 @@ export class Engine {
     const add = (id: string, kind: Noun["kind"], words: string[]) => words.forEach((w) => nouns.push({ id, kind, phrase: norm(w).join(" ") }));
     for (const [id, t] of [...Object.entries(this.room.things), ["mel", MEL] as [string, Thing]]) if (this.present(id)) add(id, "thing", [t.name, ...(t.also ?? [])]);
     for (const id of this.state.items) add(id, "item", [ITEMS[id]!.name, ...(ITEMS[id]!.also ?? [])]);
-    const c = parse(raw, nouns);
+    const hands = [...Object.entries(this.room.things)].filter(([id]) => this.present(id)).map(([, t]) => norm(this.hand(t)).join(" "));
+    const c = parse(raw, nouns, hands);
     const go = (id: string, v: Verb | "with", item?: string) => {
       const s = this.scene.spot(id);
       this.setFocus({ kind: "thing", id });
@@ -286,6 +308,7 @@ export class Engine {
     this.scene.paused = false;
     const f = this.focus;
     if (f && (f.kind === "item" ? !this.state.has(f.id) : !this.present(f.id))) this.setFocus(null);
+    else if (f?.kind === "thing" && this.hand(this.thing(f.id)!) !== this.grip) this.setFocus(f);
     this.save();
   }
 
@@ -344,7 +367,7 @@ export class Engine {
     }
     this.busy = true;
     const key = `${this.room.id}.${id}.${v}`;
-    const r: Response | undefined = v === "with" ? t.with?.[item!] ?? t.with?.["*"] : t[v];
+    const r: Response | undefined = v === "with" ? t.with?.[item!] ?? t.with?.["*"] ?? ITEMS[item!]?.miss : t[v];
     const steps = resolve(r, this.state, v === "with" ? `${key}.${item}` : key) ?? this.shrug(v);
     const chat = v === "talk" && !!t.topics?.length;
     const alive = await this.perform(steps, me, chat);
@@ -374,6 +397,7 @@ export class Engine {
   private async perform(script: Step[], me: number, menu = false): Promise<boolean> {
     const q: Step[] = [...script];
     let spoke = false;
+    this.read = false;
     this.busy = true;
     this.scene.paused = true;
     // Small changes land with the words they belong to.
@@ -391,6 +415,10 @@ export class Engine {
         else if ("clear" in s) st.flags.delete(s.clear);
         else if ("give" in s) { if (!st.has(s.give)) st.items.push(s.give); }
         else if ("lose" in s) st.items = st.items.filter((i) => i !== s.lose);
+        else if ("hold" in s) {
+          this.armed = s.hold;
+          this.setFocus({ kind: "item", id: s.hold });
+        }
         else if ("ticket" in s) {
           if (!st.tickets.has(s.ticket)) {
             st.tickets.add(s.ticket);
@@ -416,7 +444,9 @@ export class Engine {
         const next = q[0];
         const asks = next !== undefined && typeof next === "object" && !Array.isArray(next) && "ask" in next;
         this.voice(who, line);
-        await this.ui.page(line, who, next !== undefined && !asks, this.low);
+        const more = next !== undefined && !asks;
+        await this.ui.page(line, who, more, this.low);
+        if (more) this.read = true;
         this.scene.talking = null;
       } else if ("ask" in s) {
         const open = s.ask.filter((c) => passes(c.if, this.state));
