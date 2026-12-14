@@ -551,7 +551,8 @@ export class Engine {
   }
 
   private async code(): Promise<void> {
-    if (!this.free) return;
+    if (this.chatting) this.ui.unpick();
+    else if (!this.free) return;
     this.state.at = this.scene.where;
     let loaded = false;
     await this.ui.code(encodeSave(this.data()), (raw) => {

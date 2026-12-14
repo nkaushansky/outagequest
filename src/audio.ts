@@ -20,7 +20,7 @@ const TUNES: Record<string, Tune> = {
   // The same tune, heard through a closed door.
   office: { bpm: 78, swing: 0.16, parts: [
     ["bass", 0.28, "D2:2 A2:2 F2:2 A2:2 G2:2 D3:2 A2:2 C#3:2 D2:2 A2:2 F2:2 C3:2 G2:2 A2:2 D2:4"],
-    ["bell", 0.13, "r:2 A4:1 F4:1 r:4 r:2 Bb4:1 G4:1 r:2 C#5:1 r:1 r:2 A4:1 F4:1 r:2 C5:2 r:1 Bb4:1 A4:1 G4:1 F4:4"],
+    ["bell", 0.2, "r:2 A4:1 F4:1 r:4 r:2 Bb4:1 G4:1 r:2 C#5:1 r:1 r:2 A4:1 F4:1 r:2 C5:2 r:1 Bb4:1 A4:1 G4:1 F4:4"],
   ] },
   // A nice morning, if you don't check anything.
   street: { bpm: 112, swing: 0.2, parts: [
@@ -211,24 +211,24 @@ export class Sound {
     if (!this.ac || !this.on) return;
     const { tone, noise } = { tone: this.tone.bind(this), noise: this.noise.bind(this) };
     switch (name) {
-      case "step": return noise(0.05, 260, 160, 0.05);
-      case "beep": return tone("square", 466, 466, 0.18, 0.06);
+      case "step": return noise(0.06, 300, 160, 0.22);
+      case "beep": return tone("square", 466, 466, 0.18, 0.1);
       case "zap": tone("sawtooth", 900, 60, 0.9, 0.16); tone("square", 1400, 80, 0.7, 0.08); return noise(0.9, 3000, 700, 0.2);
       case "clunk": tone("triangle", 160, 60, 0.14, 0.4); return noise(0.05, 1800, 600, 0.14);
       case "paper": return noise(0.16, 3800, 1800, 0.16);
       case "off": tone("sine", 420, 60, 0.7, 0.2); return tone("triangle", 160, 60, 0.12, 0.3);
       case "on": tone("triangle", 160, 60, 0.1, 0.3); return tone("sine", 70, 420, 0.6, 0.15, 0.06);
       case "good": tone("sine", 660, 660, 0.12, 0.16); return tone("sine", 880, 880, 0.25, 0.16, 0.1);
-      case "bad": return tone("square", 160, 120, 0.28, 0.08);
+      case "bad": return tone("square", 160, 120, 0.28, 0.13);
       case "think": for (let i = 0; i < 4; i++) tone("sine", 700 + (i % 2) * 180, 700 + (i % 2) * 180, 0.09, 0.09, i * 0.17); return;
       case "unlock": tone("triangle", 220, 90, 0.1, 0.4); tone("sine", 523, 523, 0.16, 0.14, 0.12); tone("sine", 659, 659, 0.16, 0.14, 0.24); return tone("sine", 784, 784, 0.4, 0.14, 0.36);
       case "ticket": tone("sine", 1175, 1175, 0.09, 0.1); return tone("sine", 1568, 1568, 0.22, 0.1, 0.08);
       case "whoosh": noise(1.1, 300, 2400, 0.5); return tone("sawtooth", 90, 50, 1.1, 0.2);
       case "thud": tone("sine", 130, 40, 0.3, 0.6); return noise(0.1, 700, 200, 0.3);
-      case "pump": for (let i = 0; i < 5; i++) noise(0.12, 240, 180, 0.2, i * 0.22); return tone("sine", 1318, 1318, 0.5, 0.16, 1.15);
+      case "pump": for (let i = 0; i < 5; i++) noise(0.14, 260, 180, 0.6, i * 0.22); return tone("sine", 1318, 1318, 0.5, 0.16, 1.15);
       case "engine": tone("sawtooth", 48, 62, 1.5, 0.18); return noise(1.4, 160, 260, 0.25);
       case "pop": return tone("sine", 320, 620, 0.07, 0.12);
-      case "die": [392, 370, 349, 262].forEach((f, i) => tone("square", f, f * (i === 3 ? 0.94 : 1), i === 3 ? 0.9 : 0.2, 0.07, i * 0.22)); return;
+      case "die": [392, 370, 349, 262].forEach((f, i) => tone("square", f, f * (i === 3 ? 0.94 : 1), i === 3 ? 0.9 : 0.2, 0.13, i * 0.22)); return;
       case "done": [523, 659, 784, 1047].forEach((f, i) => tone("triangle", f, f, 0.35, 0.2, i * 0.12)); return;
     }
   }
