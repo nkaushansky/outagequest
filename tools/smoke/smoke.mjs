@@ -224,7 +224,9 @@ await part("play: every ticket", "desktop", {}, async (g) => {
   await g.choose("at the beach");
   await g.bye();
   await g.act("cups", "use");
-  await g.use("coffee", "ficus");
+  // It's in his hand already.
+  await g.tap("ficus");
+  ok((await g.settle()).tickets.includes("ficus"), "the ficus gets its coffee");
   await g.act("stairs", "use");
   await g.act("form");
   await g.act("vest", "use");
