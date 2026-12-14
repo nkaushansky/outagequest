@@ -101,8 +101,8 @@ export interface Doc {
 
 export interface Person {
   name: string;
-  /** Head and shoulders, drawn in `box`. Two frames. */
-  portrait(talk: boolean): string;
+  /** Head and shoulders, drawn in `box`. Two frames. `on` asks about a flag. */
+  portrait(talk: boolean, on: (flag: string) => boolean): string;
   box: [x: number, y: number, w: number, h: number];
   back: string;
   /** Voice pitch for the mumble, Hz. 0 = silent. */
@@ -136,6 +136,8 @@ export interface Actor {
   if?: Cond;
   /** Local drawing box for every frame. */
   box: [x: number, y: number, w: number, h: number];
+  /** If there's somebody behind it, that's who you tapped. */
+  glass?: boolean;
   frames: Record<string, string>;
   /** Which frame, and where its (0, 0) sits, right now. `sx` stretches it
    *  sideways, so -1 turns it around. x: GONE means not here. Two actors can

@@ -158,10 +158,10 @@ export const PEOPLE: Record<string, Person> = {
     portrait: () => path("M-34,20 Q-30,-14 -8,-16 L10,-12 L12,20Z", "#b3202c", { s: 2.6 }) + path("M-12,-22 q16,-8 24,2 q4,12 -6,16 q-16,4 -20,-4z", "#b9794f", { s: 2.6 }) +
       at(2, -24, rect(-6, -18, 12, 34, "#2d2640", { s: 2.4 }) + rect(-14, -32, 28, 22, "#ffd166", { s: 2.6 }) + text("6", 0, -14, 20, INK, { align: "middle" }) + circ(0, -42, 13, "#57506e", { s: 2.6 }) + path("M-11,-46 h22 M-12,-40 h24 M-4,-54 v22 M5,-54 v22", "none", { s: 1.2 }), 1, 14),
   },
-  loretta: { name: "Loretta", portrait: (talk) => staff.loretta({ talk, up: true }), box: [-48, -80, 96, 96], back: "#8f86d6", pitch: 188 },
+  loretta: { name: "Loretta", portrait: (talk, on) => staff.loretta({ talk, up: true, done: on("looped") }), box: [-48, -80, 96, 96], back: "#8f86d6", pitch: 188 },
   gail: { name: "Gail", portrait: (talk) => gail({ talk }), box: [-49, -90, 98, 98], back: "#5f90d4", pitch: 236 },
   dennis: { name: "Dennis", portrait: (talk) => staff.dennis({ talk }), box: [-46, -76, 92, 92], back: "#57506e", pitch: 142 },
-  noreen: { name: "Noreen", portrait: (talk) => staff.noreen({ talk }), box: [-50, -96, 100, 100], back: "#6fa39a", pitch: 260 },
+  noreen: { name: "Noreen", portrait: (talk, on) => staff.noreen({ talk, oneCoat: on("heater_on") }), box: [-50, -96, 100, 100], back: "#6fa39a", pitch: 260 },
   second: { name: "Second in line", portrait: (talk) => staff.second({ talk }), box: [-48, -70, 96, 96], back: "#86b8ad", pitch: 128 },
   meeting: { name: "The meeting", portrait: (talk) => staff.meeting({ talk }), box: [-50, -86, 100, 100], back: "#7a1526", pitch: 175 },
   line: { name: "The line outside", portrait: () => at(-20, 170, staff.lineup()), box: [-52, -16, 88, 88], back: "#8fd0ea", pitch: 200 },

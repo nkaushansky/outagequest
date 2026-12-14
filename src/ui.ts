@@ -44,6 +44,8 @@ export interface UICallbacks {
   /** False if it can't be dealt with right now. */
   command(text: string): boolean;
   menu(): void;
+  /** Is this flag set? People change their coats. */
+  on(flag: string): boolean;
   tickets(): void;
   /** Picked from the list of things in the room. */
   thing(id: string): void;
@@ -147,7 +149,7 @@ export class UI {
       const [x, y, w, h] = p.box;
       const face = el("div", { class: "face" });
       face.style.background = p.back;
-      const draw = (open: boolean) => `<svg viewBox="${x} ${y} ${w} ${h}" width="100%" height="100%" aria-hidden="true">${DEFS}${p.portrait(open)}</svg>`;
+      const draw = (open: boolean) => `<svg viewBox="${x} ${y} ${w} ${h}" width="100%" height="100%" aria-hidden="true">${DEFS}${p.portrait(open, this.cb.on)}</svg>`;
       const [shut, open] = [draw(false), draw(true)];
       face.innerHTML = open;
       const until = performance.now() + Math.min(2600, 300 + text.length * 34);

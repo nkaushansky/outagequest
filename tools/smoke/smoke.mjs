@@ -593,8 +593,8 @@ await part("sweep: every verb on every thing", "desktop", { reducedMotion: "redu
     const base = await g.page.evaluate(() => JSON.stringify(oq.state.snapshot()));
     const areas = await g.page.evaluate(() => oq.scene.areas());
     const ids = await g.page.evaluate((all) => all.filter((i) => oq.present(i)), Object.keys(m.ROOMS[room].things));
-    // These come and go: two people in a spinning door, and a wall behind a line.
-    const passing = { later: ["brayden", "gail"], carrying: ["form"] }[how] ?? [];
+    // This one comes and goes: it's a wall behind a line.
+    const passing = { carrying: ["form"] }[how] ?? [];
     const tiny = ids.filter((i) => (areas[i] ?? 0) < 200 && !passing.includes(i));
     ok(!tiny.length, `${called}: everything is big enough to tap`, tiny.map((i) => `${i} ${areas[i] ?? 0}`).join(", "));
     const behind = await g.page.evaluate(() => oq.scene.hidden((id) => oq.spotFor(oq.room.things[id])));

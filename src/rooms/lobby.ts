@@ -6,7 +6,7 @@ import { INK, at, circ, path, rect, text } from "../art/kit";
 import { onAir } from "../art/cast";
 import { loretta } from "../art/staff";
 import { buzzing, draw, fore, light, podium } from "./lobby.art";
-import { SIGN, SIGN_BOX, ACROSS, THUMBS, aWordATime, hangSign, takeSign } from "./hq";
+import { SIGN, SIGN_BOX, ACROSS, THUMBS, aWordATime, hangSign, takeSign, wearVest } from "./hq";
 import { MARK, PODIUM, Trip, caught, cue, door, lap, marks, onMarks, reset, roundabout, spinMel } from "./walkers";
 
 const REVOLVING = { x: 240, y: 272 };
@@ -60,6 +60,8 @@ async function home(s: Stage, quick: boolean, line?: [string, string]): Promise<
   if (gail.leg) await Promise.race([her, s.wait(quick ? 500 : 900)]);
   t.end();
   trip = null;
+  // Back to him. He's the one it was all for.
+  await s.pan(s.melAt().x, quick ? 350 : 500);
 }
 
 /** Back toward wherever the next idea's likely to be. */
@@ -171,7 +173,8 @@ async function toTruck(s: Stage, quick: boolean): Promise<void> {
   }
   light.go();
   await plug;
-  // Red light, coming this way. He turns around.
+  // Red light, coming this way. He turns around. It's the door that matters, so get all of it in.
+  s.follow(() => 168);
   const out = t.walk("gail", 178, 292);
   if (!quick) await s.wait(700);
   b.pose = "";
@@ -199,6 +202,8 @@ async function toTruck(s: Stage, quick: boolean): Promise<void> {
     b.pose = "open";
     await s.pan(1290, 250);
     await t.say("brayden", "And here's one of my people now!");
+    s.flipMel(false);
+    s.pose("", 0);
   }
 }
 
@@ -267,7 +272,7 @@ const unplug: Entry[] = [
   ] },
   { if: ["!wall_dark", "!trip_up"], do: [
     ...pull, { set: "trip_up" }, { scene: "stairs" }, plugged, { scene: "stairsHome" },
-    "He finally went up to see his team, and he did it by mistake. You got as far as the podium.",
+    "He finally went up to see his team, and he did it by mistake. You got as far as the podium, so you're on television, too.",
     { scene: "toStairs" },
   ] },
   { if: "!wall_dark", do: [
@@ -339,6 +344,7 @@ const lorettaTopics: Choice[] = [
     ["loretta", "Thirty-one years I've been telling that man to go to the beach. He could've said."],
   ] },
   { say: "What's the matter with that door?", if: ["oiled", "!looped"], do: [
+    { set: "walt_oiled" },
     ["loretta", "Not a thing. Walt oiled it. One push, and it goes till lunch."],
     ["loretta", "Two fellas went in at the same time in March. They each thought the other one was leaving."],
     "You ask if they're OK.",
@@ -435,7 +441,6 @@ const basement: Entry[] = [
     "You can see the knob. You'd have to reach through a vice president.",
   ] },
   { if: "!banner_up", do: roll },
-  { if: "basement_open", do: ["It's open. Go to work.", { end: true }] },
   { if: "!has:key", do: [
     "The card says KNOCK FIRST. I STARTLE. You knock first. Nobody startles.",
     { sfx: "bad" },
@@ -457,15 +462,16 @@ const basement: Entry[] = [
   ] },
 ];
 
-const ticketToBrayden: Step[] = [
-  "You hold it up. He takes it, turns it over, and signs the back. 'Thanks for watching.'",
+const ticketToBrayden: Entry[] = [{ seq: [[
+  { scene: "onAir" },
+  "You hold it up. Brayden takes it, turns it over, and signs the back. 'Thanks for watching.'",
   "You turn it the right way up and hold it closer to the camera.",
   ["gail", "'What if Walt goes on vacation?' That's dated SIX years ago."],
   ["gail", "Sir, this says you were warned six years ago."],
   ["brayden", "And we take every warning seriously. That's why we close them so fast."],
   { ticket: "press" },
   "She keeps the light on him for a long time after that. It's the first real weather she's seen all day.",
-];
+], [["gail", "I got it. I got it twice. He signed it."]]] }];
 
 const THROUGH_IT = "You'd have to time it. They can't, and they're in there.";
 
@@ -539,6 +545,7 @@ const lobby: Room = {
       name: "revolving door", also: ["brass door", "round door"], stand: 240, hand: "Push",
       look: [
         { if: "looped", say: "They're both in there. He's coming back in for the light. She's coming in to get him. Neither of them's ever been closer." },
+        { if: "walt_oiled", say: "A revolving door, all brass. One push, and it goes till lunch. Walt does everything properly. It isn't always a kindness." },
         "A revolving door, all brass. The bearings are spotless. Somebody's been oiling it, and it isn't anybody they've mentioned.",
       ],
       use: [
@@ -779,11 +786,13 @@ const lobby: Room = {
       ],
       talk: [
         { if: "alarm_off", seq: [[["dennis", "Still trapped. Don't worry about it."]], "You can hear somebody turning a page."] },
-        { if: ["trip_lift", "!dennis_after"], do: [{ set: "dennis_met" }, { set: "dennis_after" }, ["dennis", "Is he gone?"], "There are two eyes in the gap. You tell them he's gone."] },
-        { seq: [
-          [{ set: "dennis_met" }, "You say hello into the gap. Two eyes come up to it.", ["dennis", "Dennis. Accounts. I'm TRAPPED."], "He's got a sandwich."],
-          [["dennis", "Are they coming? Tell them there's no rush. I mean, it's terrible."]],
+        { if: ["trip_lift", "!dennis_met"], do: [
+          { set: "dennis_met" }, { set: "dennis_after" },
+          ["dennis", "Is he gone?"], "There are two eyes in the gap. You tell them he's gone.", ["dennis", "Dennis. Accounts. I'm TRAPPED."], "He's got a sandwich.",
         ] },
+        { if: ["trip_lift", "!dennis_after"], do: [{ set: "dennis_met" }, { set: "dennis_after" }, ["dennis", "Is he gone?"], "There are two eyes in the gap. You tell them he's gone."] },
+        { if: "!dennis_met", do: [{ set: "dennis_met" }, "You say hello into the gap. Two eyes come up to it.", ["dennis", "Dennis. Accounts. I'm TRAPPED."], "He's got a sandwich."] },
+        { do: [["dennis", "Are they coming? Tell them there's no rush. I mean, it's terrible."]] },
       ],
       topics: [
         { say: "Are you OK in there?", if: "!alarm_off", do: [["dennis", "I had a nine o'clock, a nine-thirty and a ten. HAD."]] },
@@ -821,7 +830,7 @@ const lobby: Room = {
       lick: "It's nine feet up and it's hot. You go ahead and imagine it.",
     },
     gail: {
-      name: "Gail", also: ["reporter", "camera", "channel 6", "red light on the camera", "camera woman"], stand: [{ if: "looped", at: 330 }, { at: 1150 }], person: true, hand: "Wave at",
+      name: "Gail", also: ["reporter", "camera", "channel 6", "red light on the camera", "camera woman"], stand: [{ if: "looped", at: 330 }, { at: 1108 }], person: true, hand: "Wave at",
       look: [
         { if: "looped", say: "Gail, going by. She's got him in the shot, on and off. The story's finally moving." },
         "Gail, from Channel 6. She does the weather. Today she's also the camera, the lights, the van and the questions. She's getting paid for the weather.",
@@ -833,7 +842,7 @@ const lobby: Room = {
       ],
       topics: gailTopics.map(notLooped),
       with: {
-        ticket: [{ if: "looped", do: aWordATime }, { do: ticketToBrayden }],
+        ticket: [{ if: "looped", do: aWordATime }, { do: [{ check: ticketToBrayden }] }],
         sign: [{ do: [["gail", "If you find one that says EXIT, let me know."]] }],
         key: [{ do: [["gail", "Is that to the van? No. The van's on a lanyard."]] }],
         "*": [{ if: "looped", say: ACROSS }, { do: [["gail", "Is it news, or is it a thing you've got?"]] }],
@@ -871,7 +880,6 @@ const lobby: Room = {
     basement: {
       name: "basement door", also: ["basement", "brown door", "wooden door", "knob", "doorknob", "card", "index card"], stand: 1404, hand: [{ if: ["banner_up", "!has:key"], say: "Knock" }, { say: "Open" }],
       look: [
-        { if: "basement_open", say: "It's open. It's dark down there, and it hums. It sounds like the inside of your closet, only bigger." },
         { if: "banner_up", say: "An old brown door. Everything else down here is marble or a screen. There's a card on it, in neat blue pen. KNOCK FIRST. I STARTLE." },
         { if: "looped", say: "An old brown door, behind a banner. That's all it's behind now." },
         { do: [{ set: "goal_seen" }, "An old brown door, behind a banner, behind a podium, behind a vice president. Walt's computer's on the other side of it."] },
@@ -879,10 +887,10 @@ const lobby: Room = {
       use: basement,
       talk: [{ if: "banner_up", say: "You say hello through the door. It hums. It's been a long time since a door didn't want anything from you." }, { if: "looped", say: "You say hello through the banner. Something behind it hums. You couldn't hear it before, over the candor." }, { do: [["brayden", "I'm hearing a question from behind me. I love that."]] }],
       lick: [{ if: "looped", say: "Old varnish. It tastes like somebody looked after it." }, { do: [["brayden", "That's the second time today somebody's licked something near me."], "He doesn't say who the first one was."] }],
-      with: { key: basement },
+      with: { key: basement, sign: "You hold it up to the basement door. People are already using the other ones. It wants a door that gets some traffic." },
     },
     brayden: {
-      name: "Brayden", also: ["vp", "vice president", "man on tv", "shorts", "swim trunks", "trunks"], stand: [{ if: "looped", at: 330 }, { at: 1258 }], person: true, hand: "Nudge",
+      name: "Brayden", also: ["vp", "vice president", "man on tv", "shorts", "swim trunks", "trunks"], stand: [{ if: "looped", at: 330 }, { at: 1394 }], person: true, hand: "Nudge",
       look: [
         { if: "looped", say: "Brayden, going by, with his arms out. Whoever he's greeting keeps turning out to be a wall." },
         { if: "trunks_seen", loop: ["VP of Incident Excellence, from the belt up. From the belt down, he's at the beach.", "Brayden. He's smiling at the red light. He's looked away from it once, and that was for your pajamas."] },
@@ -898,7 +906,7 @@ const lobby: Room = {
       ],
       topics: braydenTopics.map(notLooped),
       with: {
-        ticket: [{ if: "looped", do: aWordATime }, { do: ticketToBrayden }],
+        ticket: [{ if: "looped", do: aWordATime }, { do: [{ check: ticketToBrayden }] }],
         vest: [{ do: [["brayden", "Oh, no. No, no. Whoever wears that has to know things."]] }],
         sticker: [{ do: [["brayden", "Am I visiting? I AM, aren't I? That's beautiful."], "He doesn't take it. He'd have to look down."] }],
         key: [{ do: [["brayden", "Is that the key to all this? I've been asking everybody. What is it?"], "You tell him it's a key."] }],
@@ -908,7 +916,7 @@ const lobby: Room = {
       lick: [{ if: "looped", say: "He's moving, and you've got standards about that." }, { do: [["brayden", "I appreciate the passion."]] }],
     },
     podium: {
-      name: "podium", also: ["microphone", "mic", "lectern"], stand: 1270, hand: "Tap mic",
+      name: "podium", also: ["microphone", "mic", "lectern"], stand: [{ if: "looped", at: 1256 }, { at: 1394 }], hand: "Tap mic",
       look: [{ if: "looped", say: "The podium's got nobody behind it. It's making about as much sense, and it's more relaxing." }, "A podium. There's a clean square on the front, where there was a logo until about ten past seven."],
       use: [
         { if: "looped", say: "You tap the microphone. Everybody in the building looks up. You step away from the microphone." },
@@ -940,6 +948,8 @@ const lobby: Room = {
     },
     seeDesk: (s) => s.pan(640, 700),
     seeDoor: (s) => s.pan(REVOLVING.x, 1100),
+    /** The two of them, and whoever's holding something up. */
+    onAir: (s) => s.pan(1256, 500),
     comeBack: (s) => s.pan(s.melAt().x, 1000),
     lift: (s) => toLift(s, false),
     liftAgain: (s) => toLift(s, true),
@@ -997,6 +1007,7 @@ const lobby: Room = {
     },
     spin: (s) => spinMel(s, REVOLVING.x),
     caught: (s) => caught(s, REVOLVING.x),
+    vest: wearVest,
     async shaft(s) {
       const him = await s.art(at(0, 0, s.mel("reach"), 0.92), [-80, -208, 160, 224]);
       await s.walkMel(1107, 302);

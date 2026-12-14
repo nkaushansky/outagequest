@@ -3,6 +3,7 @@ import type { Choice, Doc, Entry, Room, Step } from "../types";
 import { at } from "../art/kit";
 import { noreen } from "../art/staff";
 import { draw, fore, light } from "./desk.art";
+import { wearVest } from "./hq";
 
 const LETTER: Doc = {
   style: "paper", title: "TO: IT",
@@ -21,8 +22,8 @@ const fixed: Step[] = [
   "It's the clearest call you've ever been on. She's eight feet away. Click. Then a second click.",
   { set: "heater_on" }, { sfx: "on" },
   ["noreen", "Oh! Oh, it's GLOWING. You're a genius."],
-  "She turns around to tell somebody. That's you.",
   { clear: "calling" }, { set: "is_it" }, { ticket: "heater" },
+  "She turns around to tell somebody. That's you.",
   ["noreen", "...You're shorter."],
   ["noreen", "Your mail's been piling up."],
 ];
@@ -121,6 +122,7 @@ const desk: Room = {
       use: [{ do: [{ go: "second", x: 276 }] }],
       talk: "You tell the door you're just looking.",
       lick: "Frosted glass. It isn't frosting.",
+      with: { sign: "You hold it up to the door. That'd leave the two of you in here, looking for the other one." },
     },
     serving: {
       name: "NOW SERVING sign", also: ["now serving", "counter", "number sign"], stand: 160, hand: "Flip",
@@ -227,7 +229,7 @@ const desk: Room = {
       lick: "Lemon. Somebody's been dusting it every week.",
     },
     myphone: {
-      name: "IT's phone", also: ["phone", "my phone", "its phone", "telephone", "call noreen", "call her"], stand: 548, hand: "Pick up",
+      name: "IT's phone", also: ["phone", "my phone", "its phone", "telephone", "call noreen", "call her"], stand: 450, hand: "Pick up",
       look: [
         { if: "is_it", say: "Your phone. It's dead, and it's the best call it's ever had." },
         "IT's phone. It's like new. Over on Noreen's phone, the button marked IT is worn right down.",
@@ -260,9 +262,10 @@ const desk: Room = {
           "There's a key in the bottom, on a paper tag. It says WALT, OR IT.",
           ["noreen", "You didn't say so. So, thank you."],
           "You've been Walt's backup for six years. You like to think you've done a good job.",
-          { set: "next" }, { sfx: "clunk" },
+          { scene: "seeBoard" }, { set: "next" }, { sfx: "clunk" },
           "She gets up, wipes the zero off the board, and puts up a one. Then she flips the sign. NOW SERVING 000417.",
           ["noreen", "There. That zero was bothering me."],
+          { scene: "comeBack" },
         ] },
       ],
       talk: "You say hello to your mail. It's been meaning to write.",
@@ -312,6 +315,9 @@ const desk: Room = {
     },
   },
   scenes: {
+    vest: wearVest,
+    seeBoard: (s) => s.pan(200, 800),
+    comeBack: (s) => s.pan(s.melAt().x, 700),
     async sit(s) {
       const him = await s.art(at(0, 0, s.mel("sit"), 0.92), [-60, -190, 120, 200]);
       s.hideMel(true);

@@ -57,7 +57,7 @@ const SLOT: Partial<Record<Rider, number>> = { brayden: 0, gail: 0.5 };
 export function roundabout(cx: number, y: number, flip = false): Actor[] {
   const quarter = (t: number, s: Moment) => (spinning(s) ? (lap(t) * 4 + 0.5) % 1 : 0.5);
   const glass = (name: string, draw: (q: number) => string): Actor => ({
-    id: "revolving", box: DOOR.box,
+    id: "revolving", box: DOOR.box, glass: true,
     frames: { hit: `<path d="M-68,-200h136v206h-136z" fill="#000"/>`, ...Object.fromEntries(Array.from({ length: DOOR.steps }, (_, i) => [name + i, draw(i / DOOR.steps)])) },
     play: (t, s) => ({ frame: name + (Math.floor(quarter(t, s) * DOOR.steps) % DOOR.steps), x: cx, y }),
   });
@@ -66,7 +66,8 @@ export function roundabout(cx: number, y: number, flip = false): Actor[] {
     play: (t, s) => {
       const slot = door.in[who] ?? (s.view.looped ? SLOT[who] : undefined);
       if (slot === undefined) return { frame: "", x: GONE, y: 0 };
-      const a = ((spinning(s) ? lap(t) : 0) + slot + 0.25 + (flip ? 0.5 : 0)) * Math.PI * 2;
+      // Holding still, they're side by side, so you can see there's two of them.
+      const a = ((spinning(s) ? lap(t) : s.view.looped ? 0.17 : 0) + slot + 0.25 + (flip ? 0.5 : 0)) * Math.PI * 2;
       const deep = Math.sin(a), side = Math.cos(a);
       if (deep >= 0 !== near) return { frame: "", x: GONE, y: 0 };
       // This side goes left, the far side goes right. Straight on, they've got

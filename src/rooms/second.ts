@@ -1,9 +1,10 @@
 // The second floor. The script. The drawing is in second.art.ts.
 import type { Actor, Choice, Entry, Moment, Room, Step } from "../types";
 import { GONE } from "../types";
-import { at, path } from "../art/kit";
+import { at } from "../art/kit";
 import { LINE_PITCH, coatRack, inLine, outOfMeeting } from "../art/staff";
 import { draw, fore, light } from "./second.art";
+import { wearVest } from "./hq";
 
 // ------------------------------------------------------------------ the line
 
@@ -125,7 +126,7 @@ const second: Room = {
   floor: { x0: 60, x1: 1400, y0: 306, y1: 326 },
   start: { x: 120, y: 312 },
   music: "upstairs",
-  view: { empty: "room_empty", over: "wall_dark", noVest: "vest_taken", held: "has:rack", vested: "vest_rack", worn: "worn", sticker: "sticker_on" },
+  view: { empty: "room_empty", over: { any: ["wall_dark", "flicked"] }, noVest: "vest_taken", held: "has:rack", vested: "vest_rack", worn: "worn", sticker: "sticker_on" },
   ways: { down: "stairs", left: "stairs", back: "stairs", right: "warroom", out: "stairs", in: "helpdoor" },
   survey: "The second floor. There are eighty empty desks, and everybody's standing.",
   enter: [
@@ -168,7 +169,7 @@ const second: Room = {
       ],
       talk: [{ if: "is_it", do: [["noreen", "It's open! You don't need a number. You ARE the number."]] }, { do: [["noreen", "Take a number!"]] }],
       lick: "Wood, and a bit of somebody's nervous knocking.",
-      with: { rack: tow("He won't fit through with his hat on, and it doesn't feel like your place to take it off.") },
+      with: { rack: tow("He won't fit through with his hat on, and it doesn't feel like your place to take it off."), sign: "You hold it up to the help desk door. People have been using the other one for years. It's an app." },
     },
     slots: {
       name: "mail slots", also: ["mail", "mailboxes", "slots", "cubbyholes", "walts slot"], stand: 390, hand: "Check",
@@ -228,13 +229,16 @@ const second: Room = {
       with: { rack: tow("You stand him in front of the window. Everybody has a look at the view. It's the closest thing to a break they've had.") },
     },
     line: {
-      name: "line", also: ["second in line", "people", "queue", "man with the moustache", "employees", "second"], stand: 800, person: true, hand: "Join",
+      name: "line", also: ["second in line", "people", "queue", "man with the moustache", "employees", "second"], stand: [{ if: "wall_dark", at: 1098 }, { at: 964 }], person: true, hand: "Join",
       look: [
         { if: "has:rack", say: "Six people, right behind you. If you stop, they stop. You try not to think about what you could do with this kind of power." },
         { if: "wall_dark", say: "Eleven people, in line, behind a coat rack. Five of them have just come from a meeting, so they're used to it." },
         "Six people in line. They're not in front of anything. They've just got somebody in front of them.",
       ],
-      use: [{ if: "has:rack", say: "You can't get in the back. You've got the front." }, "You get in the back. It's nice. There's a moment where everything's somebody else's problem. Then you remember it's yours."],
+      use: [{ if: "has:rack", say: "You can't get in the back. You've got the front." }, { do: [
+        { check: [{ if: "wall_dark", do: [{ walk: DONE.first - 10 * LINE_PITCH - 58 }] }, { do: [{ walk: HOME.first - 5 * LINE_PITCH - 58 }] }] },
+        "You get in the back. It's nice. There's a moment where everything's somebody else's problem. Then you remember it's yours.",
+      ] }],
       talk: [
         { if: "has:rack", seq: [[["second", "We're MOVING."], "It goes down the line, one shoulder at a time. Near the back, somebody has to sit down."], [["second", "He knows where he's going. You can tell."]]] },
         { seq: [[["second", "Back of the line's back there, friend."]], [["second", "It's moving. You have to know what to look for."]]] },
@@ -346,7 +350,7 @@ const second: Room = {
       ],
       talk: [{ if: "has:rack", do: [{ check: bring }] }, { if: "wall_dark", say: "You say 'anybody need the room?' It's the sound of real power." }, { do: [{ check: atTheGlass }] }],
       lick: "It leaves a mark, at exactly the height they'll all be looking at.",
-      with: bring6,
+      with: { ...bring6, sign: "You hold it up to the war room door. It's the only door they've got. You can see how they got comfortable." },
     },
     wrap: {
       name: "laminated sign", also: ["sign", "wrap up sign", "please wrap up"], stand: 1290, hand: "Tap",
@@ -373,8 +377,9 @@ const second: Room = {
       use: [
         { if: "wall_dark", say: "You've got it dark. You're not going to start being clever now." },
         { do: [
+          { set: "flicked" }, { sfx: "clunk" },
           "You flip the switch. The whole red wall goes out.",
-          { scene: "flick" },
+          { clear: "flicked" }, { sfx: "clunk" },
           "Somebody in there puts an arm up, without looking, and waves it. It all comes back on. They've done that before.",
         ] },
       ],
@@ -390,17 +395,6 @@ const second: Room = {
     },
   },
   scenes: {
-    async flick(s) {
-      s.sfx("clunk");
-      s.over((c) => {
-        c.fillStyle = "rgba(28,18,56,.84)";
-        c.fillRect(1062, 72, 324, 192);
-      });
-      await s.wait(900);
-      s.sfx("clunk");
-      s.over(null);
-      await s.wait(350);
-    },
     async sit(s) {
       await s.walkMel(DOOR, 306);
       const him = await s.art(at(0, 0, s.mel("sit"), 0.8), [-60, -190, 120, 200]);
@@ -429,13 +423,7 @@ const second: Room = {
       await s.wait(500);
     },
     async vest(s) {
-      const p = s.melAt();
-      const on = await s.art(at(0, 0,
-        path("M-19,-123 Q-10,-127 -7,-128 L0,-104 L8,-128 Q14,-127 20,-122 L22,-70 Q0,-64 -22,-70Z", "#ff7a2a", { s: 2.6 }) + path("M-21,-84 Q0,-78 21,-84 M-20,-98 Q0,-92 20,-98", "none", { s: 5, sc: "#fff3a8" }) + path("M0,-104 V-67", "none", { s: 2 }), 0.92), [-40, -130, 80, 80]);
-      s.sfx("paper");
-      s.flipMel(false);
-      s.over((c) => c.drawImage(on, p.x - 40, p.y - 130, 80, 80));
-      await s.wait(900);
+      await wearVest(s);
       await s.say(["second", "Is that him?"]);
       await s.say(["meeting", "That's him."]);
       s.sfx("bad");

@@ -265,15 +265,19 @@ export class Scene {
 
   private actorAt(x: number, y: number): string | null {
     const now = performance.now();
+    let pane: string | null = null;
     for (const a of [...(this.room?.actors ?? [])].reverse()) {
       if (this.gone.has(a.id) || this.offstage.has(a.id)) continue;
       const p = a.play(now, this.moment(false));
       const c = this.actorHits.get(a.id);
       if (p.x === GONE) continue;
       const u = Math.floor((x - p.x) / (p.sx ?? 1) - a.box[0]), v = Math.floor(y - p.y - a.box[1]);
-      if (c && u >= 0 && v >= 0 && u < c.width && v < c.height && c.data[(v * c.width + u) * 4 + 3]! > 120) return a.id;
+      if (c && u >= 0 && v >= 0 && u < c.width && v < c.height && c.data[(v * c.width + u) * 4 + 3]! > 120) {
+        if (!a.glass) return a.id;
+        pane ??= a.id;
+      }
     }
-    return null;
+    return pane;
   }
 
   /** Him, not the air around him. He's usually standing in front of something. */

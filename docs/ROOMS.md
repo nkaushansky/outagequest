@@ -59,8 +59,9 @@ use: [{ do: [{ set: "taken" }, { give: "boat" }, { sfx: "paper" }, "You take the
 | `{ die: "id" }` | one of `DEATHS` |
 | `{ go: "room" }` | leave |
 
-Changes land together with the line before them. Put `set` before a line to
-change the picture first, or after it to change it as it's said.
+Changes land with the line that comes after them, so write the change and then
+the line that describes it. If there's no line left, they land with the last one.
+A `scene` in between keeps the two apart.
 
 Other parts of a thing: `with` (an item used on it, `"*"` catches the rest),
 `topics` (conversation, offered after `talk`), `stand` (where Mel stands, so he
@@ -94,6 +95,7 @@ and which way round (`sx: -1` flips it, `x: GONE` puts it away). `s` has the
 `view`, where Mel is, `talking`, and `still` for people who've asked for less
 motion: with `still` on, put everything where it would've ended up.
 
+- `glass: true` means a tap goes to whoever's behind it, if somebody is.
 - Two actors can share an id. The line on the second floor is eleven of them.
 - Tapping to walk cancels a `pan` that's still going. Walking inside a scene
   (`walkMel`) doesn't.

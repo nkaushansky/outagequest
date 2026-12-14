@@ -33,6 +33,13 @@ function countTickets(): Map<string, string> {
   return found;
 }
 
+const CHANGES = ["set", "clear", "give", "lose", "hold", "ticket", "sfx"];
+/** Is there another line coming, with nothing but small changes in the way? */
+function speaks(q: Step[]): boolean {
+  const s = q.find((n) => typeof n === "string" || Array.isArray(n) || !CHANGES.some((c) => c in n));
+  return typeof s === "string" || Array.isArray(s);
+}
+
 export class Engine {
   readonly state = new GameState();
   readonly sound = new Sound();
@@ -66,6 +73,7 @@ export class Engine {
       item: (id) => this.pocket(id),
       command: (t) => this.typed(t),
       menu: () => void this.menu(),
+      on: (f) => this.state.flags.has(f),
       tickets: () => void this.log(),
       thing: (id) => this.reach(id),
       steer: (k, down) => {
@@ -441,8 +449,9 @@ export class Engine {
     }
     this.busy = true;
     const key = `${this.room.id}.${id}.${v}`;
-    const r: Response | undefined = v === "with" ? t.with?.[item!] ?? t.with?.["*"] ?? ITEMS[item!]?.miss : t[v];
-    const steps = resolve(r, this.state, v === "with" ? `${key}.${item}` : key) ?? this.shrug(v);
+    const own: Response | undefined = v === "with" ? t.with?.[item!] ?? t.with?.["*"] : t[v];
+    // "That doesn't go there" takes turns, wherever you try it.
+    const steps = (own === undefined && v === "with" ? resolve(ITEMS[item!]?.miss, this.state, `miss.${item}`) : resolve(own, this.state, v === "with" ? `${key}.${item}` : key)) ?? this.shrug(v);
     const chat = v === "talk" && !!t.topics?.length;
     const alive = await this.perform(steps, me, chat);
     if (alive && chat) await this.chat(id, t.topics!, me);
@@ -479,7 +488,8 @@ export class Engine {
     this.busy = true;
     this.scene.paused = true;
     this.ui.hover(null);
-    // Small changes land with the words they belong to.
+    // Small changes land with the words that describe them. That's the next
+    // line, or the one that's up if it's the last.
     const settle = () => {
       let up = false, dirty = false;
       for (;;) {
@@ -519,7 +529,8 @@ export class Engine {
       if (typeof s === "string" || Array.isArray(s)) {
         spoke = true;
         const [who, line] = typeof s === "string" ? [null, s] : s;
-        settle();
+        while (q[0] && typeof q[0] === "object" && "check" in q[0]) q.splice(0, 1, ...(resolve(q[0].check, this.state, this.keyFor(q[0].check)) ?? []));
+        if (!speaks(q)) settle();
         const next = q[0];
         const asks = next !== undefined && typeof next === "object" && !Array.isArray(next) && "ask" in next;
         this.voice(who, line);

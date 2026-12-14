@@ -4,7 +4,7 @@ import { GONE } from "../types";
 import { at, path } from "../art/kit";
 import { dog, merle } from "../art/cast";
 import { draw, fore, light, windscreen } from "./front.art";
-import { SIGN, SIGN_BOX, ACROSS, THUMBS, aWordATime, hangSign, takeSign } from "./hq";
+import { SIGN, SIGN_BOX, ACROSS, THUMBS, aWordATime, hangSign, takeSign, wearVest } from "./hq";
 import { caught, reset, roundabout, spinMel } from "./walkers";
 
 // Merle and the dog, through the windscreen.
@@ -210,7 +210,8 @@ const front: Room = {
       topics: intercom,
       with: {
         ticket: [{ do: [["loretta", "Hold it up to the camera. 'Opened by: Mel.'"], { set: "mel_inside" }, ["loretta", "That's Mel's. He's inside. You can take it up to him, if you're here to see him."]] }],
-        "*": [{ do: [["loretta", "I can see that. Does it beep?"]] }],
+        sticker: [{ do: [["loretta", "That's mine. I know what it says."]] }],
+        "*": [{ if: "visitor", do: [["loretta", "I can see that. I can see the door, too. It's open."]] }, { do: [["loretta", "I can see that. Does it beep?"]] }],
       },
       lick: [{ do: [["loretta", "I can see you."]] }],
     },
@@ -250,7 +251,7 @@ const front: Room = {
       lick: "It doesn't beep. It does think about it.",
     },
     line: {
-      name: "employees", also: ["line", "people", "staff", "queue", "crowd", "badges"], stand: 1060, person: true, hand: "Cut in",
+      name: "employees", also: ["line", "people", "staff", "queue", "crowd", "badges"], stand: 1000, person: true, hand: "Cut in",
       look: "Forty people with badges. They're waiting for the reader to come back, so they can go in and find out why it's down.",
       use: "You step in front. Forty people decide you must know something. You get to the reader and remember you haven't got a badge.",
       talk: [{ seq: [[["line", "Morning! Any minute now."]], [["line", "Any minute now."]]] }],
@@ -394,6 +395,7 @@ const front: Room = {
       });
       await s.wait(s.still ? 1500 : 2300);
     },
+    vest: wearVest,
     spin: (s) => spinMel(s, 690),
     caught: (s) => caught(s, 690),
   },

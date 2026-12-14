@@ -266,7 +266,7 @@ function front(v: View): string {
   return s;
 }
 
-const sensor = () => g("sensor", path("M1170,74 H1190 V79 Q1190,88 1180,89 Q1170,88 1170,79Z", "#f2f4fa", { s: 2 }) + flat("M1183,75 H1189 V79 Q1189,86 1182,88 Q1185,82 1183,75", "#b7c0d6") + stroke("M1172,79.6 H1188", 1.4, "#8590b3") + circ(1180, 84, 2, "#35e08a", { s: 1 }));
+const sensor = (v: View) => g("sensor", path("M1170,74 H1190 V79 Q1190,88 1180,89 Q1170,88 1170,79Z", "#f2f4fa", { s: 2 }) + flat("M1183,75 H1189 V79 Q1189,86 1182,88 Q1185,82 1183,75", "#b7c0d6") + stroke("M1172,79.6 H1188", 1.4, "#8590b3") + circ(1180, 84, 2, v.over ? "#6f7a9c" : "#35e08a", { s: 1 }));
 const glare = (v: View) => flat("M1070,255 L1126,107 h20 L1090,255z M1098,255 L1154,107 h6 L1104,255z M1262,255 L1294,170 v46 L1280,255z", "#fff", v.over ? 0.1 : 0.12);
 
 function roomdoor(v: View): string {
@@ -300,7 +300,7 @@ const toggle = () => g("switch", rect(1398, 178, 18, 24, PAPER, { s: 2.2, x: 'rx
 export function draw(v: View): string {
   let s = wall() + ceiling() + column(650) + column(1024) + rug(v);
   s += stairs() + coffee() + helpdoor() + slots() + form() + booking() + desks() + poster();
-  s += g("warroom", inside(v) + (v.empty ? mess(v) : table(v) + clutter()) + front(v)) + sensor() + (v.empty ? "" : meeting()) + chair(v) + glare(v) + roomdoor(v) + wrap() + vest(v) + toggle();
+  s += g("warroom", inside(v) + (v.empty ? mess(v) : table(v) + clutter()) + front(v)) + sensor(v) + (v.empty ? "" : meeting()) + chair(v) + glare(v) + roomdoor(v) + wrap() + vest(v) + toggle();
   return s;
 }
 
