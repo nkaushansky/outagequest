@@ -1,173 +1,93 @@
-# SINGLE POINT OF FAILURE
-### An Outage Quest, Part I
+# Outage Quest: the design
 
-A Sierra-style comedy adventure about the day everything-as-a-service became
-nothing-at-all. (Title-screen ceremonial form above; everyday name "Single
-Point of Failure," colloquially SPOF. Domain: outagequest.com.)
+> **Nate: stop here if you want to be surprised.** Everything below is spoilers.
 
-## Logline
+## The story
 
-The world's largest cloud company goes down — globally, totally,
-doors-and-coffee-makers totally. The only person who can fix it is a remote
-IT guy in a fading nowhere town who hasn't physically gone anywhere in
-years. And he has to fix it **offline**, because every tool he'd normally
-use runs on the thing that's broken.
+Mel does IT support for Cumulonimbus, the company that runs the cloud. He
+doesn't run the cloud. He resets the passwords of the people who do.
 
-## Register & tone
+Six years ago he opened ticket 000417: *What if Walt goes on vacation?* There's
+an old computer in the basement at headquarters. Every other computer asks it
+for directions, and Walt is the only person who knows how it works. The ticket
+was closed. WORKING AS INTENDED.
 
-Space Quest register: affectionate parody with a snarky omniscient narrator
-as the true main character. The narrator mocks the hero, editorializes on
-scenery, and turns deaths into punchlines. Satire target: everything-as-a-
-service tech culture — dependency, jargon, process theater. Evergreen, not
-headlines. Comedy contrast baked in: mundane rust-belt reality vs.
-trillion-dollar corporate cosmic absurdity. The shinier the layer of the
-stack, the less anyone understands it. Competence lives at the bottom.
+Walt is on vacation.
 
-## Design pillars
+On Tuesday at 6:47 a.m. everything stops, and Mel has to go there in person. He
+can't call, because the phones are also the internet.
 
-**Keep the Sierra soul:** narrator-as-character (every LOOK gets a joke);
-curiosity as the core loop (absurd amounts of examinable stuff); rooms as
-places (discrete screens with edges); real stakes (collectible deaths);
-score counter whispering completionism — a ticket queue that opens at 250
-and burns down toward the sysadmin's one true dream, zero.
+**Who Walt is.** He had a repair shop in Mel's own town, Uptime (pop. 2,114).
+Mel has walked past it for nine years. He's never put the two Walts together.
 
-**Fix the Sierra sins:** never silently unwinnable; death = instant retry
-one step back; no guess-the-verb (rich synonyms, "did you mean"); no pixel
-hunts; puzzles follow sysadmin logic, which is its own comedy.
+**What broke.** Not an attack. Not the AI. The address the basement computer
+answers to costs twelve dollars a year, it was on Walt's card, and the card
+expired. Walt's postcard says so in the second room, in front of everybody.
 
-## Interface
+**The fool.** Brayden, VP of Incident Excellence. He isn't evil. He's on
+television, taking credit. In Act 2 that's the lever: he can be steered
+anywhere, as long as it's toward a camera.
 
-Parser-core with tap-assist; the parser is a diegetic terminal. Tappable
-hotspots insert nouns; small verb strip (LOOK, TAKE, USE, TALK, OPEN +
-game-specific); desktop free typing with autocomplete. Shell easter eggs
-(`sudo take donut`, `ls`, `ping`, `man`, `whoami`). Errors read like stack
-traces; "did you mean" behaves like snarky autocorrect. Mobile-friendly is
-a hard requirement.
+**How it ends.** Mel fixes it with twelve dollars. Brayden announces that he
+did. The ticket is reopened, and closed again: WORKING AS INTENDED. This time
+it's true. Walt gets a postcard.
 
-## Characters
+**What it's about.** The thing holding everything up is one person nobody's
+asked about lately. Mel is also that person. He gets to find out.
 
-- **Mel Function** — protagonist. Competent-but-invisible remote IT guy;
-  the inverse of Roger Wilco's lucky incompetence. Hasn't traveled in
-  years. Running gag: nobody at the company knows his name; every NPC
-  calls him something different (Mark, Neil, "my guy," "the IT"); the
-  narrator keeps score.
-- **Cumulonimbus, Inc.** — trillion-dollar everything-as-a-service cloud
-  giant. Everyone on Earth calls it "Nimbus," to the founder's documented
-  fury (style guides, all-hands slides, and legal threats about it appear
-  as readable lore).
-- **Chadwick Cirrus** — founder/CEO. The man who built the world's biggest
-  cloud, named after the wispiest one. Being called "Chad" bothers him
-  almost as much as "Nimbus" does.
-- **The One Guy** — Act 5. Sole maintainer of the 40-year-old system
-  everything secretly runs on; nobody at the company knows he exists.
+## Shape
 
-## Story spine: the Great Outage, descended
+| Act | Where | Rooms | Status |
+|---|---|---|---|
+| 1. Town | Mel's office, Main Street, the drive over | 3 to 4 | Office and street are done |
+| 2. The company | Lobby, security, open office, the war room, the cafeteria | 6 | |
+| 3. The basement | Stairs, cold aisle, Walt's room, the machine | 5 | |
 
-Five acts, each tracing the outage one layer down the stack; each layer is
-a location. Structural joke: the descent moves from the most glamorous,
-least understood layers toward the unglamorous thing everything actually
-runs on.
+About 90 minutes. Each act has one big chained puzzle, two or three smaller
+ones, and a lot of things to lick.
 
-| Act | Layer | Location | Beat |
-|-----|-------|----------|------|
-| 1 | The user's edge | Home office + dying town | Outage hits; exhaust every remote option; forced to leave the house for the first time in years (real pants: acquired) |
-| 2 | Edge node | Humming closet in a strip mall behind a nail salon | "Regional infrastructure" is one rack and a box fan; trail points deeper |
-| 3 | The cloud, physically | Flagship datacenter, a cathedral in the middle of nowhere | Scale, absurdity, security theater; fault isn't here either |
-| 4 | The company | Corporate HQ campus | Kombucha taps, empty desks, org-chart archaeology; nobody has known how anything works in years |
-| 5 | Bottom of the stack | The legacy core + The One Guy | The 40-year-old system everything secretly runs on, maintained by one person nobody knows exists |
+## Puzzles so far
 
-## Root cause (ending)
+**The door that needs the cloud (office).** The smart lock won't open until it
+asks the cloud if everything's OK. It'll believe anything that's plugged into it.
+Cable from the drawer, door to Mel's own server, and the server runs a status
+page whose answer Mel types in himself. He types YES. *Taught: machines here
+believe what they're told, and you're allowed to lie to them.*
 
-The legacy core phones home once a year to validate its license — to a
-domain registered in 1999 on Chadwick Cirrus's personal college credit
-card. The card expired; the $12 renewal failed; the domain lapsed; the
-license check failed; the core shut itself down politely, exactly as
-documented in a binder nobody has opened since the Clinton administration.
-The One Guy would have caught the warning — he always has — but he's on his
-first vacation in 26 years, and his cat dismissed the alert by sitting on
-the keyboard.
+**The ad (street).** Merle will drive Mel over, but the pump won't pump until it
+plays an ad, and it can't load one. It tells you what an ad is: something you
+want, a price, a reason to hurry. So Mel builds one out of the boat picture (the
+pump's profile says BOATS, and the office tells you why), the $12 tag off a
+flamingo, and the LAST DAY! sign from a store that's been closing since 1994.
+Every partial ad gets its own review. *Taught: it says exactly what it wants if
+you ask. Also, twelve dollars.*
 
-**Final puzzle:** Mel writes the blameless postmortem. The score screen is
-the post-incident review. "Root cause: $12. Contributing factors: a credit
-card, a cat, and twenty-six years of nobody asking questions."
+**The robot (inside the ad).** The sign's a foot too high, and the only thing to
+stand on is a delivery robot that's lost its map. Climb on early and it delivers
+you. Tell it where it is, and it's finished.
 
-## Scope (locked)
+**Craig (optional).** The sign says DON'T WALK. He's running.
 
-25–30 rooms (5–6 per act, all dense) · 2–3 hours playtime · 20–25 puzzles ·
-12–15 unique collectible deaths · several hundred bespoke LOOK responses.
+## Running things
 
-## Art direction (locked)
+- **The $12.** The flamingo, the postcard, the fix. Plant it once an act.
+- **6:47.** Everything's frozen at the same minute.
+- **Brayden.** Always on a screen before he's in a room. Password: `Brayden1.`
+- **Mel's name.** The door calls him Mel Home Two. Merle calls him IT. The
+  battery backup is the only thing in town that gets it right.
+- **Boats.** He bought one picture, one time.
+- **The outfit.** Shirt and tie on top, pajamas and slippers below. Security in
+  Act 2 should have opinions. The hoodie should matter in the cold aisle, but
+  never block anybody who left it at home.
+- **The cloud.** There's a real one over the town. It's doing great.
 
-Target: VGA-era Sierra (SQ4/LSL5 vintage) — painterly 256-color-feel
-backgrounds. Source art generated with **ChatGPT image generation only**
-(one generator for all rooms), then treated: `tools/treat_bg.py` — 16:9
-center crop → 320x180 Lanczos → 128-color median-cut quantize +
-Floyd-Steinberg dither. The fixed low resolution + palette acts as a style
-normalizer across rooms. Dark scenes lose detail at 320x180 and suffer on
-phones — every prompt bakes in warm, lifted lighting.
+## Seeds planted, to be paid off
 
-**Prompt style prefix (every room):** "Painted background art for a 1991
-point-and-click adventure game, gouache concept-painting style, clean
-readable shapes. Camera: wide theater-stage view from a slightly raised
-angle looking gently down into the room, back wall parallel to the frame,
-open flat floor filling the lower 40% of the frame as a walkable stage,
-furniture and points of interest arranged along the back wall and side
-edges, nothing blocking the foreground floor. Saturated but limited
-palette, warm ambient lighting with gently lifted shadows, no
-photorealism, no visible text, no people. 16:9."
-
-Character art: one hero sprite (~32x64 px, 4 directions, 6–8 frame walk
-cycles, hand-cleaned); NPCs mostly static with 2–3 talk frames.
-
-## Systems
-
-- **Score:** events award once by id; total 250; internally additive.
-  Presented as a ticket queue counting DOWN: the outage opens with 250
-  tickets on Mel's plate, every event closes some, completionism is queue
-  zero. Unclosed tickets at the end read as backlog carried over. Final
-  screen = post-incident review.
-- **Deaths:** narrated punchlines, instant retry one step back, tracked in
-  a "deaths found" gallery.
-- **Inventory:** two classes. *Consumables* are acquired and spent inside
-  the same act — when an item's story ends, it leaves the inventory (the
-  narration owns the exit). A lingering consumable near act end is a
-  visible signal of unfinished business, but never a gate: every act stays
-  speedrunnable. No act may require an item from a previous act. *Kit* is
-  Mel's permanent two-piece loadout, unmissable by construction and
-  allowed to cross acts: the hand-crimped ethernet cable (his sword —
-  each act finds a new device to jack it into) and the emotional-support
-  mug. (Pending a destined payoff, the backup hoodie rides along as
-  honorary kit.)
-- **The Coffee Log (meta-collectible):** every act contains exactly one
-  coffee source (Act 1: the diner urn; Act 2+: break station, coffee
-  shop, etc.). Filling the mug in an act sets a persistent
-  `coffee_act<N>` flag. Filling it in all five acts earns a commendation
-  in the endgame postmortem, alongside the deaths gallery and the
-  wrong-name tally. Optional, like all completionism here.
-- **Saves:** autosave to localStorage on room change + export/import save
-  string.
-- **Character art (M3.5):** all sprites — Mel and every NPC — are designed
-  together in one dedicated pass so they share one visual language (the
-  sprite counterpart of the one-background-generator rule). Mel ~32x64,
-  4 directions, 6–8 frame walk; NPCs static with 2–3 talk frames, standing
-  in the hotspot spots reserved for them. Worn state is visible on the
-  sprite: outfit flags (wearing_pants, wearing_coat, the backup hoodie's
-  eventual cold-aisle moment) select sprite variants via a data-defined
-  outfit map, so dressing up reads on screen and the engine stays
-  ignorant of specific flags. M3.5's lasting deliverable is the CHARACTER
-  STYLE BIBLE: a reference sheet plus a documented, repeatable
-  make-a-character process (the sprite counterpart of the background
-  prompt prefix). After M3.5 there is no recurring character milestone —
-  each act's new NPCs are made inside that act's own content thread,
-  in the established style, calibrated against the existing cast. A
-  character that would break the established process (unique animation,
-  set-piece scale) earns a mini dedicated pass — exception-driven,
-  never calendar-driven.
-- **Audio (open):** chiptune/MT-32 pastiche vs. minimal ambience — decide
-  by M8.
-
-## Tech (locked)
-
-Canvas + DOM hybrid; Vite + TypeScript strict, zero runtime deps;
-data-driven JSON content per `data/schema.md`; static build deploys to
-outagequest.com on DreamHost. Milestones in CLAUDE.md.
+- Walt's postcard asks about the twelve dollars (Act 3: the whole fix).
+- Ticket 000417 is in Mel's pocket from the moment he leaves the house (Act 2:
+  it gets him past somebody, Act 3: last shot of the game).
+- "Haven't seen a computer in nine days" (Walt's been gone nine days, and it
+  took the company until 6:47 to notice).
+- Merle's fences (Act 3 needs one).
+- The smaller team is one guy, and he's at the beach.
+- There's a dog in the passenger seat.

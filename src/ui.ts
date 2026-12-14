@@ -1,444 +1,333 @@
-// All UI is DOM inside #ui: status line, message log, autocomplete chips,
-// terminal input row, verb strip, inventory. Styling lives in index.html
-// (every color explicit — dark-mode safety).
+// Everything that isn't the picture: the words, the buttons, the pockets.
+import type { Death, Doc, Person, Verb } from "./types";
+import { DEFS } from "./art/kit";
+
+type Attrs = Record<string, string | boolean | ((e: Event) => void)>;
+/** Tiny element helper. */
+export function el<K extends keyof HTMLElementTagNameMap>(tag: K, attrs: Attrs = {}, ...kids: (Node | string)[]): HTMLElementTagNameMap[K] {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (typeof v === "function") e.addEventListener(k, v);
+    else if (v === true) e.setAttribute(k, "");
+    else if (v !== false) e.setAttribute(k, v);
+  }
+  e.append(...kids);
+  return e;
+}
+const svg = (box: string, inner: string) => {
+  const s = el("span");
+  s.innerHTML = `<svg viewBox="${box}" aria-hidden="true">${inner}</svg>`;
+  return s.firstElementChild!;
+};
+
+const I = 'stroke="#150d24" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"';
+export const ICONS: Record<Verb | "menu" | "next", string> = {
+  look: `<path d="M2,16 Q16,1 30,16 Q16,31 2,16Z" fill="#fff6ea" ${I}/><circle cx="16" cy="16" r="6.5" fill="#35c2ae" ${I}/><circle cx="16" cy="16" r="2.6" fill="#150d24"/>`,
+  use: `<path d="M9,17 V7 q0,-3 2.4,-3 q2.4,0 2.4,3 v-2 q0,-3 2.5,-3 q2.5,0 2.5,3 v2 q0,-2.6 2.3,-2.6 q2.4,0 2.4,3 v3 q0,-2.2 2,-2.2 q2.2,0 2.2,3 v9 q0,9 -9,9 q-6,0 -8.4,-4.6 L3.6,20 q-1.4,-2.6 .8,-3.8 q2,-1 3.6,.8z" fill="#f2b58c" ${I}/><path d="M13.8,8 v7 M18.8,7 v8 M23.5,9 v6" ${I} fill="none"/>`,
+  talk: `<path d="M3,5 H29 V22 H16 L9,29 V22 H3Z" fill="#fff6ea" ${I}/><path d="M9,11h14M9,16h9" ${I} fill="none"/>`,
+  lick: `<path d="M3,8 Q16,2 29,8 Q28,15 22,17 L22,24 q0,6 -6,6 q-6,0 -6,-6 L10,17 Q4,15 3,8Z" fill="#8a1f33" ${I}/><path d="M10,14 Q16,11 22,14 V24 q0,6 -6,6 q-6,0 -6,-6Z" fill="#ff8fa3" ${I}/><path d="M16,15 v8" ${I} fill="none"/><path d="M6,8 Q16,5 26,8 L24,11 Q16,8.5 8,11Z" fill="#fff6ea"/>`,
+  menu: `<path d="M5,9h22M5,16h22M5,23h22" stroke="#fbf1e4" stroke-width="3.4" stroke-linecap="round"/>`,
+  next: `<path d="M3,4 L13,4 L8,12Z" fill="#2a0710"/>`,
+};
 
 export interface UICallbacks {
-  onSubmit(raw: string): void;
-  onInputChanged(text: string): void;
-  onVerb(verb: string): void;
-  /** `run`: true for chip taps (complete-and-run), false for Tab. */
-  onSuggestion(text: string, run: boolean): void;
-  onItemTap(name: string): void;
-  /** Arrow-key steering: key is "ArrowUp" etc.; down=false on release. */
-  onSteer(key: string, down: boolean): void;
-}
-
-/** One suggestion chip: `label` is what the chip shows, `value` is what
- *  tapping it feeds the parser. They differ only in the conversation
- *  row, where chips carry bare topics under a shared stem. */
-export interface SuggestionChip {
-  label: string;
-  value: string;
-}
-
-/** A row of suggestions, shell-completion style: an optional stem
- *  ("ask Dot about") rendered once as a non-interactive label, then the
- *  candidate chips — the fix for landscape phones, where six copies of
- *  the same stem stacked a row each and buried the log. */
-export interface SuggestionSet {
-  stem?: string;
-  chips: SuggestionChip[];
+  verb(v: Verb): void;
+  item(id: string): void;
+  command(text: string): void;
+  menu(): void;
+  steer(key: string, down: boolean): void;
+  /** Nothing is waiting, and the player tapped the words away. */
+  dismiss(): void;
 }
 
 export class UI {
-  private log: HTMLDivElement;
-  private suggest: HTMLDivElement;
-  private input: HTMLInputElement;
-  private statusRoom: HTMLSpanElement;
-  private statusDev: HTMLSpanElement;
-  private statusScore: HTMLSpanElement;
-  private inv!: HTMLDivElement;
-  private invLabel!: HTMLButtonElement;
-  private invChips: HTMLDivElement;
-  private invNames: string[] = [];
-  private invOpen = true;
-  private death: HTMLDivElement;
-  private deathTitle: HTMLDivElement;
-  private deathText: HTMLDivElement;
-  private deathRetry: HTMLButtonElement;
-  private doc: HTMLDivElement;
-  private docPaper: HTMLDivElement;
-  private docTitle: HTMLDivElement;
-  private docBody: HTMLDivElement;
-  private docImg: HTMLImageElement;
-  private docCaption: HTMLDivElement;
-  private docDismiss: HTMLButtonElement;
-  private docCleanup: (() => void) | null = null;
-  private cb: UICallbacks;
-  private history: string[] = [];
-  private historyPos = -1;
-  private suggestions: string[] = [];
-  readonly finePointer: boolean;
+  readonly stage = el("div", { id: "stage" });
+  private talk = el("div", { id: "talk" });
+  private box = el("div", { id: "box", role: "status", "aria-live": "polite", hidden: true });
+  private hoverEl = el("div", { id: "hover", hidden: true });
+  private acts = el("div", { id: "acts" });
+  private bag = el("div", { id: "bag", role: "group", "aria-label": "In your pockets" });
+  private tickets = el("div", { id: "tickets" });
+  private input = el("input", { id: "line", type: "text", autocomplete: "off", autocapitalize: "off", spellcheck: "false", "aria-label": "Type a command", placeholder: "or type it, like it's 1989: open door, lick modem" });
+  private go: (() => void) | null = null;
+  private picked: ((i: number) => void) | null = null;
+  private mouth = 0;
+  private bagWas: string[] = [];
+  private said = 0;
+  private cardOpen = false;
 
-  constructor(root: HTMLElement, verbs: string[], cb: UICallbacks) {
-    this.cb = cb;
-    this.finePointer =
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(pointer: fine)").matches;
+  constructor(private root: HTMLElement, private cb: UICallbacks, private people: Record<string, Person>) {
+    const tall = matchMedia("(max-aspect-ratio: 1/1)");
+    const place = () => (tall.matches ? this.talk : this.stage).append(this.box);
+    const form = el("form", { id: "cmd", submit: (e) => {
+      e.preventDefault();
+      const t = this.input.value.trim();
+      this.input.value = "";
+      if (this.go && !t) this.advance();
+      else if (t) this.cb.command(t);
+    } }, el("label", { for: "line" }, ">"), this.input);
+    const deck = el("div", { id: "deck" }, this.acts, this.bag,
+      el("div", { id: "meta" }, this.tickets, el("button", { class: "tool", id: "menu", "aria-label": "Menu", click: () => this.cb.menu() }, svg("0 0 32 32", ICONS.menu))));
+    this.stage.append(this.hoverEl);
+    root.append(this.stage, this.talk, deck, form);
+    place();
+    tall.addEventListener("change", place);
+    this.talk.hidden = false;
+    this.box.addEventListener("click", (e) => {
+      if ((e.target as HTMLElement).closest(".picks")) return;
+      if (this.go) this.advance();
+      else if (!this.box.querySelector(".picks")) this.cb.dismiss();
+    });
+    addEventListener("keydown", (e) => this.keydown(e));
+    addEventListener("keyup", (e) => this.cb.steer(e.key, false));
+    this.idle();
+  }
 
-    const status = el("div", "status");
-    this.statusRoom = el("span", "status-room");
-    this.statusDev = el("span", "status-dev");
-    this.statusScore = el("span", "status-score");
-    status.append(this.statusRoom, this.statusDev, this.statusScore);
-
-    this.log = el("div", "log");
-    this.log.setAttribute("aria-live", "polite");
-
-    this.suggest = el("div", "suggest");
-
-    const inputRow = el("div", "input-row");
-    const prompt = el("span", "prompt");
-    prompt.textContent = ">";
-    this.input = document.createElement("input");
-    this.input.className = "cmd-input";
-    this.input.type = "text";
-    this.input.autocapitalize = "off";
-    this.input.autocomplete = "off";
-    this.input.spellcheck = false;
-    this.input.enterKeyHint = "go";
-    this.input.setAttribute("aria-label", "command");
-    this.input.placeholder = "type, or tap things…";
-    const clear = el("button", "clear");
-    clear.textContent = "✕";
-    clear.setAttribute("aria-label", "clear command line");
-    clear.addEventListener("click", () => this.setInput("", true));
-    const run = el("button", "run");
-    run.textContent = "RUN";
-    run.addEventListener("click", () => this.submit());
-    inputRow.append(prompt, this.input, clear, run);
-
-    const verbStrip = el("div", "verbs");
-    for (const verb of verbs) {
-      const b = el("button", "verb");
-      b.textContent = verb.toUpperCase();
-      b.addEventListener("click", () => this.cb.onVerb(verb));
-      verbStrip.appendChild(b);
+  private keydown(e: KeyboardEvent): void {
+    if (this.cardOpen || e.ctrlKey || e.metaKey || e.altKey) return;
+    const typing = document.activeElement === this.input;
+    const onButton = document.activeElement instanceof HTMLButtonElement;
+    if (e.key.startsWith("Arrow") && !(typing && this.input.value)) {
+      this.cb.steer(e.key, true);
+      e.preventDefault();
+      return;
     }
+    if (this.go && ((e.key === " " && !(typing && this.input.value)) || e.key === "Escape" || (e.key === "Enter" && !typing)) && !onButton) {
+      e.preventDefault();
+      this.advance();
+      return;
+    }
+    const picks = [...this.box.querySelectorAll<HTMLButtonElement>(".picks button")];
+    if (picks.length && /^[1-9]$/.test(e.key) && !(typing && this.input.value)) {
+      picks[Number(e.key) - 1]?.click();
+      e.preventDefault();
+      return;
+    }
+    // Start typing anywhere and the command line catches it.
+    if (!typing && e.key.length === 1 && /\S/.test(e.key) && this.input.offsetParent) this.input.focus();
+  }
 
-    this.inv = el("div", "inv");
-    this.invLabel = el("button", "inv-label") as HTMLButtonElement;
-    this.invLabel.setAttribute("aria-label", "toggle inventory tray");
-    this.invLabel.addEventListener("click", () => {
-      this.invOpen = !this.invOpen;
-      this.renderInventory();
-    });
-    this.invChips = el("div", "inv-chips");
-    this.inv.append(this.invLabel, this.invChips);
-    const inv = this.inv;
+  // ---- words -------------------------------------------------------------
 
-    this.death = el("div", "death");
-    this.death.hidden = true;
-    this.death.setAttribute("role", "dialog");
-    this.death.setAttribute("aria-modal", "true");
-    const deathBox = el("div", "death-box");
-    const deathKicker = el("div", "death-kicker");
-    deathKicker.textContent = "KERNEL PANIC";
-    this.deathTitle = el("div", "death-title");
-    this.deathText = el("div", "death-text");
-    this.deathRetry = el("button", "death-retry") as HTMLButtonElement;
-    this.deathRetry.textContent = "RESTORE SNAPSHOT (one step back)";
-    deathBox.append(deathKicker, this.deathTitle, this.deathText, this.deathRetry);
-    this.death.appendChild(deathBox);
+  get waiting(): boolean {
+    return this.go !== null;
+  }
 
-    // Document close-up: the death-screen pattern generalized — a paper
-    // (newsprint / Post-it / clipping / flyer) rendered entirely in CSS,
-    // text as real DOM text, dismissible from anywhere on the backdrop.
-    this.doc = el("div", "docview");
-    this.doc.hidden = true;
-    this.doc.setAttribute("role", "dialog");
-    this.doc.setAttribute("aria-modal", "true");
-    this.docPaper = el("div", "doc-paper");
-    this.docTitle = el("div", "doc-title");
-    this.docBody = el("div", "doc-body");
-    this.docImg = document.createElement("img");
-    this.docImg.className = "doc-img";
-    this.docImg.alt = "";
-    this.docCaption = el("div", "doc-caption");
-    this.docPaper.append(this.docTitle, this.docImg, this.docCaption, this.docBody);
-    this.docDismiss = el("button", "doc-dismiss") as HTMLButtonElement;
-    this.docDismiss.textContent = "PUT IT BACK";
-    this.doc.append(this.docPaper, this.docDismiss);
+  advance(): void {
+    const g = this.go;
+    this.go = null;
+    this.box.querySelector(".more")?.remove();
+    g?.();
+  }
 
-    root.append(status, this.log, this.suggest, inputRow, verbStrip, inv);
-    document.body.append(this.death, this.doc);
-
-    this.input.addEventListener("input", () => {
-      this.historyPos = this.history.length; // typing resets the history walk
-      this.cb.onInputChanged(this.input.value);
-    });
-    this.input.addEventListener("keydown", (e) => {
-      if (e.key === "Enter") {
-        e.preventDefault();
-        this.submit();
-      } else if (e.key === "Tab") {
-        const first = this.suggestions[0];
-        if (first) {
-          e.preventDefault();
-          this.cb.onSuggestion(first, false);
+  /** Say something. Waits for a tap only if there's more coming. */
+  page(text: string, who: string | null, more: boolean, low: boolean): Promise<void> {
+    this.go = null;
+    clearInterval(this.mouth);
+    this.box.hidden = false;
+    this.box.classList.toggle("low", low);
+    this.box.replaceChildren();
+    const p = who ? this.people[who] : undefined;
+    const said = el("div", { class: "said" });
+    if (p) {
+      const [x, y, w, h] = p.box;
+      const face = el("div", { class: "face" });
+      face.style.background = p.back;
+      const draw = (open: boolean) => `<svg viewBox="${x} ${y} ${w} ${h}" width="100%" height="100%" aria-hidden="true">${DEFS}${p.portrait(open)}</svg>`;
+      const [shut, open] = [draw(false), draw(true)];
+      face.innerHTML = open;
+      const until = performance.now() + Math.min(2600, 300 + text.length * 34);
+      let o = true;
+      this.mouth = window.setInterval(() => {
+        if (performance.now() > until) {
+          clearInterval(this.mouth);
+          face.innerHTML = shut;
+          return;
         }
-      } else if (e.key === "ArrowUp" || e.key === "ArrowDown") {
-        // Terminal keys only while mid-command (or with Ctrl, always).
-        // On an empty line the event bubbles to the window handler,
-        // where arrows walk Mel instead.
-        if (e.ctrlKey || e.metaKey || this.input.value !== "") {
-          e.preventDefault();
-          this.cycleHistory(e.key === "ArrowUp" ? -1 : 1);
-        }
-      }
+        face.innerHTML = (o = !o) ? open : shut;
+      }, 120);
+      this.box.append(face);
+      said.append(el("div", { class: "who" }, p.name));
+    }
+    said.append(el("div", { class: "words" }, text));
+    this.box.append(said);
+    this.said = performance.now();
+    this.talk.scrollTop = 0;
+    this.box.scrollTop = 0;
+    if (!more) return Promise.resolve();
+    this.box.append(el("button", { class: "more", "aria-label": "Continue" }, svg("0 0 16 16", ICONS.next)));
+    return new Promise((ok) => (this.go = ok));
+  }
+
+  /** Was that tap too quick to have been meant for these words? */
+  get justSpoke(): boolean {
+    return performance.now() - this.said < 120;
+  }
+
+  /** Offer choices under whatever was just said. -1 if they're taken away. */
+  pick(options: { label: string; old?: boolean; bye?: boolean }[]): Promise<number> {
+    this.box.hidden = false;
+    this.unpick();
+    return new Promise((ok) => {
+      this.picked = ok;
+      const list = el("div", { class: "picks" }, ...options.map((o, i) =>
+        el("button", { class: o.bye ? "bye" : o.old ? "old" : "", click: () => {
+          list.remove();
+          this.picked = null;
+          ok(i);
+        } }, o.label)));
+      (this.box.querySelector(".said") ?? this.box).append(list);
     });
+  }
 
-    // Desktop movement: arrows steer Mel whenever they aren't doing
-    // terminal work — hold to walk, release to stop (drag's keyboard twin).
-    window.addEventListener("keydown", (e) => this.onGlobalArrow(e, true));
-    window.addEventListener("keyup", (e) => this.onGlobalArrow(e, false));
-    // Alt-tab swallows keyups; release everything so Mel never walks alone.
-    window.addEventListener("blur", () => {
-      for (const k of ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"]) {
-        this.cb.onSteer(k, false);
-      }
+  unpick(): void {
+    this.box.querySelector(".picks")?.remove();
+    const p = this.picked;
+    this.picked = null;
+    p?.(-1);
+  }
+
+  hide(): void {
+    clearInterval(this.mouth);
+    this.go = null;
+    this.box.hidden = true;
+    this.box.replaceChildren();
+  }
+
+  get picking(): boolean {
+    return !!this.box.querySelector(".picks");
+  }
+
+  get words(): string {
+    return this.box.hidden ? "" : this.box.querySelector(".words")?.textContent ?? "";
+  }
+
+  // ---- buttons -------------------------------------------------------------
+
+  hover(name: string | null): void {
+    this.hoverEl.hidden = !name;
+    if (name) this.hoverEl.textContent = name;
+  }
+
+  idle(text = "Tap anything. Most of it deserves it."): void {
+    this.acts.replaceChildren(el("div", { id: "focus", class: "idle" }, text));
+  }
+
+  focus(name: string, verbs: [Verb, string][], hint?: string): void {
+    this.acts.replaceChildren(el("div", { id: "focus" }, name, ...(hint ? [el("small", {}, hint)] : [])), ...verbs.map(([v, label]) =>
+      el("button", { class: "verb", "data-verb": v, "aria-label": label, title: label, click: () => this.cb.verb(v) }, svg("0 0 32 32", ICONS[v]), el("span", {}, label))));
+  }
+
+  items(list: { id: string; name: string; icon: string }[], armed: string | null): void {
+    this.bag.replaceChildren(...list.map((i) => {
+      const b = el("button", { class: "item" + (this.bagWas.includes(i.id) ? "" : " new"), "data-item": i.id, "aria-label": i.name, title: i.name, "aria-pressed": String(armed === i.id), click: () => this.cb.item(i.id) });
+      b.append(svg("0 0 48 48", i.icon));
+      return b;
+    }));
+    this.bagWas = list.map((i) => i.id);
+  }
+
+  score(n: number, total: number, up: boolean): void {
+    this.tickets.replaceChildren("Tickets closed", el("b", {}, `${n} of ${total}`));
+    if (up) {
+      this.tickets.classList.add("up");
+      setTimeout(() => this.tickets.classList.remove("up"), 1200);
+    }
+  }
+
+  // ---- cards -----------------------------------------------------------------
+
+  /** A modal card. Resolves when something inside calls `close`. */
+  private card<T>(build: (close: (v: T) => void) => HTMLElement, escape?: T): Promise<T> {
+    return new Promise((ok) => {
+      const back = document.activeElement as HTMLElement | null;
+      this.cardOpen = true;
+      const close = (v: T) => {
+        removeEventListener("keydown", onKey);
+        wrap.remove();
+        this.cardOpen = false;
+        back?.focus?.();
+        ok(v);
+      };
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === "Escape" && escape !== undefined) close(escape);
+        if (e.key !== "Tab") return;
+        const f = [...wrap.querySelectorAll<HTMLElement>("button, textarea")];
+        const i = f.indexOf(document.activeElement as HTMLElement);
+        e.preventDefault();
+        f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length]?.focus();
+      };
+      const wrap = el("div", { class: "card", role: "dialog", "aria-modal": "true" });
+      wrap.append(build(close));
+      this.root.append(wrap);
+      addEventListener("keydown", onKey);
+      wrap.querySelector<HTMLElement>("button")?.focus();
     });
-
-    if (this.finePointer) this.input.focus();
   }
 
-  private onGlobalArrow(e: KeyboardEvent, down: boolean): void {
-    if (!e.key.startsWith("Arrow")) return;
-    if (!down) {
-      this.cb.onSteer(e.key, false); // releases always land — no stuck keys
-      return;
-    }
-    if (!this.death.hidden || !this.doc.hidden || e.altKey) return; // the dead don't pace; readers don't either
-    if (e.ctrlKey || e.metaKey) {
-      // Ctrl+arrow: history recall from anywhere, for the shell diehards.
-      if (
-        (e.key === "ArrowUp" || e.key === "ArrowDown") &&
-        document.activeElement !== this.input
-      ) {
-        e.preventDefault();
-        this.cycleHistory(e.key === "ArrowUp" ? -1 : 1);
-        if (this.finePointer) this.input.focus();
-      }
-      return;
-    }
-    if (document.activeElement === this.input && this.input.value !== "") {
-      return; // mid-command: caret and history keep the keys
-    }
-    e.preventDefault();
-    this.cb.onSteer(e.key, true);
+  death(d: Death, found: number, total: number): Promise<void> {
+    return this.card<void>((close) => el("div", { class: "sheet", id: "death" }, el("h2", {}, d.title), el("p", {}, d.text),
+      el("p", { class: "count" }, `That's ${found} of ${total} ways to go, so far.`),
+      el("button", { class: "go", id: "retry", click: () => close() }, d.button)));
   }
 
-  private submit(): void {
-    const raw = this.input.value.trim();
-    if (!raw) return;
-    this.history.push(raw);
-    this.historyPos = this.history.length;
-    this.cb.onSubmit(raw);
+  doc(d: Doc): Promise<void> {
+    return this.card<boolean>((shut) => {
+      const close = () => shut(true);
+      const page = el("div", { class: "doc " + d.style, tabindex: "0" });
+      if (d.title) page.append(el("h2", {}, d.title));
+      page.append(...d.lines.map((t) => el("p", {}, t)));
+      if (d.foot) page.append(el("div", { class: "foot" }, d.foot));
+      return el("div", { class: "under", click: (e) => { if (e.target === e.currentTarget) close(); } }, page, el("button", { class: "go", id: "putdown", click: () => close() }, "Put it down"));
+    }, true).then(() => {});
   }
 
-  private cycleHistory(dir: -1 | 1): void {
-    if (this.history.length === 0) return;
-    this.historyPos = Math.max(
-      0,
-      Math.min(this.history.length, this.historyPos + dir),
-    );
-    this.input.value =
-      this.historyPos === this.history.length
-        ? ""
-        : (this.history[this.historyPos] ?? "");
-    this.cb.onInputChanged(this.input.value);
+  menu(rows: { label: string; id: string }[]): Promise<string> {
+    return this.card<string>((close) => el("div", { class: "sheet" }, el("h2", {}, "Outage Quest"),
+      el("div", { class: "menu" }, ...rows.map((r) => el("button", { class: "row", id: "m-" + r.id, click: () => close(r.id) }, r.label)))), "");
   }
 
-  line(text: string, cls = "narrate"): void {
-    const div = el("div", `line ${cls}`);
-    div.textContent = text;
-    this.log.appendChild(div);
-    this.log.scrollTop = this.log.scrollHeight;
+  note(title: string, body: (Node | string)[], button: string, second?: string): Promise<boolean> {
+    return this.card<boolean>((close) => el("div", { class: "sheet end" }, el("h2", {}, title), ...body,
+      el("button", { class: "go", click: () => close(true) }, button), ...(second ? [el("button", { class: "quiet", click: () => close(false) }, second)] : [])), false);
   }
 
-  echo(raw: string): void {
-    this.line("> " + raw, "cmd");
+  /** The save string, to take with you or bring back. */
+  code(now: string, load: (s: string) => boolean): Promise<void> {
+    return this.card<boolean>((shut) => {
+      const area = el("textarea", { class: "code", rows: "5", spellcheck: "false", "aria-label": "Save code" });
+      area.value = now;
+      const say = el("p", { class: "count", role: "status" }, "Copy this somewhere that isn't a computer. Or paste an old one in and load it.");
+      return el("div", { class: "sheet" }, el("h2", {}, "Your progress, in full"), area, say,
+        el("button", { class: "go", id: "copy", click: () => {
+          area.select();
+          const done = () => (say.textContent = "Copied. It's the only backup in town.");
+          if (navigator.clipboard) navigator.clipboard.writeText(area.value).then(done, () => document.execCommand("copy") && done());
+          else if (document.execCommand("copy")) done();
+        } }, "Copy"), " ",
+        el("button", { class: "go", id: "load", click: () => (load(area.value) ? shut(true) : (say.textContent = "That isn't a save code. It's nice, though.")) }, "Load"),
+        el("button", { class: "quiet", click: () => shut(true) }, "Close"));
+    }, true).then(() => {});
   }
 
-  clearLog(): void {
-    this.log.replaceChildren();
+  title(art: string, logo: string, saved: boolean): Promise<"new" | "continue"> {
+    const uri = (s: string, box: string) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${box}">${DEFS}${s}</svg>`);
+    return new Promise((ok) => {
+      this.cardOpen = true;
+      const done = (v: "new" | "continue") => {
+        t.classList.add("leave");
+        this.cardOpen = false;
+        setTimeout(() => t.remove(), 520);
+        ok(v);
+      };
+      const t = el("div", { id: "title" },
+        el("img", { class: "art", alt: "", src: uri(art, "0 0 1280 720") }),
+        el("img", { class: "logo", alt: "Outage Quest", src: uri(logo, "0 0 900 270") }),
+        el("div", { class: "start" },
+          ...(saved ? [el("button", { class: "go", id: "t-continue", click: () => done("continue") }, "Back to work")] : []),
+          el("button", { class: "go" + (saved ? " second" : ""), id: "t-new", click: () => done("new") }, saved ? "Start over" : "Go to work")));
+      this.root.append(t);
+      t.querySelector<HTMLElement>("button")?.focus({ preventScroll: true });
+    });
   }
-
-  getInput(): string {
-    return this.input.value;
-  }
-
-  setInput(value: string, focus = false): void {
-    this.historyPos = this.history.length; // a fresh line restarts the walk
-    this.input.value = value;
-    if (focus && this.finePointer) {
-      this.input.focus();
-      this.input.setSelectionRange(value.length, value.length);
-    }
-    this.cb.onInputChanged(value);
-  }
-
-  setStatus(room: string, score: number, maxScore: number): void {
-    this.statusRoom.textContent = room;
-    // The queue burns DOWN: the outage opens with 250 tickets on Mel's
-    // plate and completionism is getting it to zero. Score stays additive
-    // internally; only the presentation inverts.
-    this.statusScore.textContent = `TICKETS OPEN ${maxScore - score}/${maxScore}`;
-  }
-
-  setDevInfo(info: string): void {
-    this.statusDev.textContent = info;
-  }
-
-  setInventory(names: string[]): void {
-    this.invNames = names;
-    this.renderInventory();
-  }
-
-  /** Chips wrap into rows (no horizontal scrolling); the "inventory/"
-   *  label toggles the tray closed to "inventory/ (N)" when the player
-   *  wants the log space back. `ls` remains the purist's view. */
-  private renderInventory(): void {
-    const names = this.invNames;
-    const open = this.invOpen || names.length === 0;
-    this.inv.classList.toggle("collapsed", !open);
-    this.invLabel.textContent = open
-      ? "inventory/"
-      : `inventory/ (${names.length})`;
-    this.invChips.replaceChildren();
-    if (names.length === 0) {
-      const none = el("span", "inv-empty");
-      none.textContent = "(empty)";
-      this.invChips.appendChild(none);
-      return;
-    }
-    if (!open) return;
-    // Newest first: the thing just picked up is the thing about to be
-    // used, and it must sit inside the tray's visible window.
-    for (const name of [...names].reverse()) {
-      const chip = el("button", "inv-chip");
-      chip.textContent = name;
-      chip.addEventListener("click", () => this.cb.onItemTap(name));
-      this.invChips.appendChild(chip);
-    }
-  }
-
-  setSuggestions(set: SuggestionSet): void {
-    this.suggestions = set.chips.map((c) => c.value);
-    this.suggest.replaceChildren();
-    if (set.chips.length === 0) return;
-    if (set.stem) {
-      const stem = el("span", "suggest-stem");
-      stem.textContent = set.stem;
-      this.suggest.appendChild(stem);
-    }
-    for (const c of set.chips) {
-      const chip = el("button", "suggest-chip");
-      chip.textContent = c.label;
-      if (c.value !== c.label) chip.title = c.value; // full command for AT/hover
-      chip.addEventListener("click", () => this.cb.onSuggestion(c.value, true));
-      this.suggest.appendChild(chip);
-    }
-  }
-
-  showDeath(title: string, text: string, onRetry: () => void): void {
-    this.hideDocument(); // a death outranks any paperwork on screen
-    this.deathTitle.textContent = title;
-    this.deathText.textContent = text;
-    this.death.hidden = false;
-    // Focus trap: while dead, Tab must not reach the terminal behind the
-    // overlay. The retry button is the whole world now.
-    const trap = (e: KeyboardEvent) => {
-      if (e.key === "Tab") {
-        e.preventDefault();
-        this.deathRetry.focus();
-      }
-    };
-    document.addEventListener("keydown", trap, true);
-    const handler = () => {
-      this.deathRetry.removeEventListener("click", handler);
-      document.removeEventListener("keydown", trap, true);
-      this.death.hidden = true;
-      onRetry();
-    };
-    this.deathRetry.addEventListener("click", handler);
-    this.deathRetry.focus();
-  }
-
-  /** Paper close-up overlay. Focus-trapped while up; dismissed by the
-   *  button, Escape, or a tap on the backdrop. Re-showing while one is
-   *  already up just swaps the paper (last document wins). */
-  showDocument(spec: {
-    style: string;
-    title?: string;
-    body: string | Array<string | { text: string; style?: string }>;
-    imageUrl?: string;
-    caption?: string;
-  }): void {
-    if (!this.death.hidden) return; // the dead don't read
-    this.hideDocument();
-    this.docPaper.className =
-      "doc-paper doc-" + (spec.style || "newsprint").replace(/[^a-z0-9_-]/gi, "");
-    this.docTitle.textContent = spec.title ?? "";
-    this.docTitle.hidden = !spec.title;
-    this.docBody.replaceChildren();
-    const lines = Array.isArray(spec.body)
-      ? spec.body
-      : spec.body.split("\n");
-    for (const line of lines) {
-      const text = typeof line === "string" ? line : line.text;
-      if (!text.trim()) continue;
-      const cls = typeof line === "string" ? undefined : line.style;
-      const p = el(
-        "p",
-        "doc-para" + (cls ? " doc-line-" + cls.replace(/[^a-z0-9_-]/gi, "") : ""),
-      );
-      p.textContent = text;
-      this.docBody.appendChild(p);
-    }
-    if (spec.imageUrl) {
-      this.docImg.src = spec.imageUrl;
-      this.docImg.hidden = false;
-    } else {
-      this.docImg.removeAttribute("src");
-      this.docImg.hidden = true;
-    }
-    this.docCaption.textContent = spec.caption ?? "";
-    this.docCaption.hidden = !spec.caption;
-    this.doc.setAttribute("aria-label", spec.title ?? "document");
-    this.doc.hidden = false;
-    this.docPaper.scrollTop = 0;
-
-    // Focus trap, death-screen style: while the paper is up, Tab stays on
-    // the dismiss button and Escape puts the paper back.
-    const trap = (e: KeyboardEvent) => {
-      if (e.key === "Tab") {
-        e.preventDefault();
-        this.docDismiss.focus();
-      } else if (e.key === "Escape") {
-        e.preventDefault();
-        this.hideDocument();
-      }
-    };
-    const onBackdrop = (e: MouseEvent) => {
-      if (e.target === this.doc) this.hideDocument();
-    };
-    const onDismiss = () => this.hideDocument();
-    document.addEventListener("keydown", trap, true);
-    this.doc.addEventListener("click", onBackdrop);
-    this.docDismiss.addEventListener("click", onDismiss);
-    this.docCleanup = () => {
-      document.removeEventListener("keydown", trap, true);
-      this.doc.removeEventListener("click", onBackdrop);
-      this.docDismiss.removeEventListener("click", onDismiss);
-    };
-    this.docDismiss.focus();
-  }
-
-  hideDocument(): void {
-    if (this.doc.hidden) return;
-    this.docCleanup?.();
-    this.docCleanup = null;
-    this.doc.hidden = true;
-    if (this.finePointer) this.input.focus();
-  }
-}
-
-function el<K extends keyof HTMLElementTagNameMap>(
-  tag: K,
-  className: string,
-): HTMLElementTagNameMap[K] {
-  const node = document.createElement(tag);
-  node.className = className;
-  return node;
 }

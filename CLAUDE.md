@@ -1,98 +1,100 @@
-# CLAUDE.md — Single Point of Failure (SPOF)
+# Outage Quest
 
-A Sierra-style (Space Quest register) comedy adventure game. Browser-based,
-mobile-friendly, deploys as static files to outagequest.com (DreamHost).
+A point-and-click comedy. The entire internet is down, and Mel, who works in
+IT, has to walk over and do something about it. Static site, headed for
+outagequest.com (DreamHost).
 
-**Read before writing any code:** `GDD.md` (the design — canon, do not drift
-from it) and `data/schema.md` (the content format — the engine's contract).
+Read `GDD.md` for the story (it's all spoilers) and `docs/ROOMS.md` before
+touching a room.
 
-## Architecture (locked)
+## How involved Nate is: HANDS-OFF
 
-- **Canvas + DOM hybrid.** Canvas in `#scene`: a true 320x180 backbuffer,
-  upscaled with nearest-neighbor (`image-rendering: pixelated`). Backgrounds,
-  player sprite, walk animation live here. ALL UI in `#ui` as DOM: terminal
-  input line, tappable verb strip, inventory, message windows. Never render
-  text into the canvas.
-- **Vite + TypeScript, strict, zero runtime dependencies.** devDependencies
-  only. `npm run build` output in `dist/` must work from any static host
-  with relative paths.
-- **Data-driven.** The engine interprets JSON per `data/schema.md`. Adding a
-  room must never require an engine change. If a room needs something the
-  schema can't express, extend the schema (and schema.md) first, minimally.
-- **Parser-core with tap-assist.** One parser, two input skins: free typing
-  with autocomplete (desktop), tap-to-compose via verb strip + hotspot taps
-  (mobile). Interface is diegetic — it's a terminal. Shell easter eggs per
-  schema.md.
-- **Mobile is a hard requirement.** Test portrait and landscape. Scene
-  letterboxes; UI reflows below/beside it.
-- **Dark-mode safety:** every color explicit, `color-scheme` declared. Never
-  rely on UA default colors (index.html shows the pattern).
+Nate sets direction and plays. Claude makes the detail calls (jokes, puzzles,
+names, art, sound), logs the ones worth a veto in the table at the bottom, and
+keeps going.
 
-## Sierra soul / Sierra sins (non-negotiable design rules)
+**He wants to be surprised.** Don't put plot, puzzle answers, or jokes from
+unplayed parts in chat, commit titles, or screenshots sent to him. Say what got
+built and what needs a decision. Spoilers live in `GDD.md` and the room files.
 
-- Every hotspot has a bespoke LOOK response. Writing density IS the game.
-- Deaths are collectible punchlines: death screen -> instant retry one step
-  back. Never lose more than one step. Track found deaths for a gallery.
-- The game must never become silently unwinnable. If an item is needed
-  later, it must remain obtainable.
-- No pixel hunts (hotspots are generous), no guess-the-verb (synonyms are
-  generous; "did you mean" is snarky but helpful).
-- Score events award exactly once (by id). The ticket queue counts DOWN —
-  opens at 250, completionism is closing it to 0 (presentation only;
-  authored score actions stay additive).
+## What "Sierra" means here
 
-## Milestones
+The feel, not the resolution. A deadpan narrator who likes you but won't help.
+Puzzles you can reason out. Dying for touching the wrong thing, then getting
+straight back up. 8-bit isn't the point, and neither is a text prompt.
 
-- **M1 — Engine core:** room load/render, walkable-polygon movement (tap or
-  click to walk), hotspot hit-testing, parser + verb strip + autocomplete,
-  message window, flags/inventory/score state, response resolution engine.
-- **M2 — Vertical slice:** `data/rooms/act1_home_office.json` fully playable
-  (asset already in `assets/backgrounds/`). Add one puzzle, one death, saves
-  (localStorage autosave on room change + export/import string).
-- **M3 — Act 1 complete.** M4–M7 — Acts 2–5. M8 — polish: deaths gallery,
-  postmortem ending, sound, title screen + opening title sequence (first
-  load lands on a title beat, not bare gameplay; "Single Point of
-  Failure: An Outage Quest, Part I" — the long title appears there and
-  only there), and the outagequest.com site shell (a "coming soon" page
-  may ship earlier; details in KICKOFFS.md → Parked).
-- Definition of done per milestone: playable in browser, mobile-checked,
-  no console errors, content still pure JSON.
-- Regression harness: `tools/smoke/` (build + preview, then `npm run
-  smoke`). Keep it green; extend it with each milestone's checks.
+## Rules that don't bend
 
-## Characters (M3.5 landed; see CHARACTERS.md)
+- **Real puzzles, not errands.** The player forms a plan, tries it, gets an
+  answer that says what's wrong with it, and tries something better. "Take X to
+  Y because Z asked" is an errand. Each act needs more puzzles than errands.
+- **Every wrong answer teaches or is funny.** Ideally both.
+- **Everything you can see can be tapped, and has its own look line.**
+- **The picture shows what happened.** Take it off the wall and it's off the wall.
+- **No dead ends.** You can always still finish. Deaths cost nothing.
+- **Tap first.** Phones are the main way to play. Typing is a desktop extra and
+  nothing may depend on it.
+- **Claude makes everything**: art, words, sound. No outside image generators,
+  no asset files. It all lives in code and gets reviewed as code.
+- Every colour explicit, `color-scheme` declared. Zero runtime dependencies.
+  `dist/` works from any folder on any static host.
 
-Sprites are hand-pixeled grid files in `tools/sprites/chars/`, compiled
-by `tools/sprites/build_sprites.py` into `assets/sprites/` sheets —
-CHARACTERS.md is the style bible and the make-a-character process. Mel:
-32x64, 4 directions, 6-frame walk, outfit variants selected by the
-data-defined outfit map in game.json (engine knows no flag names). NPCs
-static with 2–3 talk-gesture frames, placed by a hotspot `sprite` block —
-adding an NPC never touches engine code. One master palette for the whole
-cast (`chars/_master_palette.py`); the old placeholder rectangle remains
-only as the missing-sheet fallback. All characters (Mel + NPCs) are designed together in
-one dedicated pass — M3.5, after the formal M3 review, before Act 2 — so
-they share one style (the sprite equivalent of the one-generator rule).
-Worn state must show on Mel: outfit flags (wearing_pants, wearing_coat,
-wearing_hoodie — the hood-up cold-aisle payoff, landed in M5) select
-sprite variants through a data-defined outfit map; the engine never
-hard-codes a flag name. A patrolling NPC is also pure data: the hotspot
-`sprite` block takes an optional waypoint `path` (schema.md → Sprites).
+## Writing
 
-## Asset pipeline
+Second person, deadpan, short. Aim under 35 words a line (the check stops at
+42). One idea per line, joke last, and then stop. The narrator never explains
+the joke and never winks.
 
-New backgrounds: generate per the prompt template in GDD.md (ChatGPT
-generator only, one generator for all rooms), then:
+- The target is tech culture: subscriptions, dashboards, apps for things that
+  were fine. Never the person using it. Evergreen, no headlines.
+- Mel is tired and competent, not stupid. The narrator's on his side.
+- People at work don't know Mel's name. Machines sort of do.
+- No dashes as punctuation, straight quotes only. Watch for tics: "nobody",
+  "you've never", "somewhere". `npm run content -- --print` lists every line,
+  so read them together now and then.
 
-    python3 tools/treat_bg.py source.png assets/backgrounds/<room_id>.png
+## How it's built
 
-Keep source art in `assets/source/`. Assets are stored at true 320x180.
+| | |
+|---|---|
+| `src/rooms/*.ts` | One room: what's in it, what it says, what it changes, how it's drawn |
+| `src/story.ts` | Pockets, people, deaths, hints, fallback lines |
+| `src/art/` | `kit` (the pen), `mel`, `cast` (everybody else), `title` |
+| `src/engine.ts` | Runs the scripts. Knows nothing about any room |
+| `src/scene.ts` | Draws, walks, and works out what you tapped |
+| `src/ui.ts` `audio.ts` `parser.ts` `save.ts` | Words and buttons, sound, typing, saving |
 
-## Writing voice (for any content you draft)
+Drawings are SVG written with `src/art/kit.ts`. Each `<g id>` is a thing you can
+tap, so the picture is also the tap map. Flags turn into `view` switches, and
+the room redraws itself.
 
-Omniscient narrator, second person, mocking but affectionate. The narrator
-is the main character. Satire target: everything-as-a-service tech culture —
-evergreen absurdity, not headlines. See `data/rooms/act1_home_office.json`
-for calibration. Nobody at Cumulonimbus knows Mel's name; NPCs each get it
-wrong differently. "Nimbus" vs "Cumulonimbus" is a running institutional
-wound. When in doubt: would the Space Quest narrator say it?
+```
+npm run dev        play it
+npm run check      types
+npm run content    every line and id, no browser (--print lists the lines)
+npm run smoke      the lot: content, full playthroughs, every death, phones
+npm run look -- out.png 640 360 "office.draw({})" 2     see a drawing
+npm run build      dist/
+npm run single     dist/outage-quest.html, the whole game in one file
+```
+
+A room is done when: `npm run smoke` is green with that room in it, you've looked
+at screenshots at all three sizes, and you've read its lines in one sitting.
+
+## The old game
+
+`archive/v1/` is the 2026 original: three acts, pixel backgrounds from an
+image generator, JSON rooms. It's complete at commit `593a8b9`. Raid it for
+jokes. Don't build on it.
+
+## Decisions
+
+| When | What | Who |
+|---|---|---|
+| Dec 2026 | Reboot from scratch instead of fixing the old one | Nate |
+| Dec 2026 | Clean drawn look, not pixels | Nate |
+| Dec 2026 | Hands-off, and surprised | Nate |
+| Dec 2026 | Tap first. Four verbs: look, use, talk, lick | Claude |
+| Dec 2026 | Title is OUTAGE QUEST, with "Single Point of Failure" under it | Claude |
+| Dec 2026 | Three acts, about 15 rooms, about 90 minutes | Claude |
+| Dec 2026 | No headphones on Mel. Shirt, tie, pajamas, mug | Nate spotted it |

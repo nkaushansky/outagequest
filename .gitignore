@@ -2,3 +2,4 @@ node_modules/
 dist/
 smoke-shots/
 __pycache__/
+smoke-fail-*.png

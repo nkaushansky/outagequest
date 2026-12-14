@@ -1,10 +1,19 @@
-# Single Point of Failure (SPOF)
+# Outage Quest
 
-A Sierra-style comedy adventure. Start with `CLAUDE.md` (conventions + milestones),
-`GDD.md` (the design), and `data/schema.md` (content format).
+The entire internet is down. You work in IT. A point-and-click comedy.
 
-    npm install
-    npm run dev      # local dev
-    npm run build    # static build in dist/ -> deploy to outagequest.com
+```
+npm install
+npm run dev
+```
 
-New backgrounds: `python3 tools/treat_bg.py <source.png> assets/backgrounds/<room_id>.png`
+`npm run build` makes a static site in `dist/` that works from any folder.
+`npm run single` puts the whole game in one HTML file. `npm run smoke` plays it
+from start to finish and checks everything.
+
+Everything in it, pictures, words and sound, is written as code. How it works is
+in `CLAUDE.md`, and how to make a room is in `docs/ROOMS.md`. `GDD.md` has the
+whole story, so don't read it first.
+
+Fonts: Atkinson Hyperlegible, Lilita One, Bowlby One and Caveat, all under the
+SIL Open Font License.

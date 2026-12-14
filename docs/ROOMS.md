@@ -1,0 +1,73 @@
+# Making a room
+
+A room is one file in `src/rooms/`. If the drawing is big it can live next door
+(`street.ts` and `street.art.ts`). The engine doesn't know any room by name. If
+a room needs something the engine can't do, add it to `src/types.ts` first, as
+small as possible.
+
+## The order that works
+
+1. **The puzzle, on paper.** What does the player want? What do they believe
+   that's wrong? What does each wrong try tell them? Write the answers to the
+   wrong tries before anything else. If there aren't any, it's an errand.
+2. **The drawing.** 360 tall, 640 wide or more (the camera follows Mel).
+   Every object goes in `g("id", ...)`. Look at it with `npm run look`.
+3. **The things.** One entry per id. `look` is required.
+4. **The changes.** A flag, a `view` switch, and the drawing checks the switch.
+5. Add the room to `ROOMS` in `src/story.ts`, add hints, extend
+   `tools/smoke/smoke.mjs`, run it, look at all three screen sizes.
+
+## Scripts
+
+Anything that says something is a `Response`: a line, or a list where the first
+entry whose `if` passes wins.
+
+```ts
+look: "One line.",
+look: [
+  { if: "taken", say: "A clean square where it was." },
+  { seq: ["First time.", "Second time, and every time after."] },
+],
+use: [{ do: [{ set: "taken" }, { give: "boat" }, { sfx: "paper" }, "You take the boat down."] }],
+```
+
+| `if` | |
+|---|---|
+| `"flag"`, `"!flag"` | is it set? |
+| `"has:boat"`, `"!has:boat"` | is it in his pocket? |
+| `"died:road"` | has he ever? |
+| `["a", "!b"]` | all of them |
+| `{ any: ["a", "b"] }` | any of them |
+
+| Step | |
+|---|---|
+| `"A line."` | the narrator |
+| `["merle", "Morning."]` | somebody in `PEOPLE` |
+| `{ set }` `{ clear }` `{ give }` `{ lose }` | change something |
+| `{ ticket: "id" }` | points. Each id counts once, and the total counts itself |
+| `{ ask: [{ say, if, do }] }` | the player has to pick |
+| `{ check: [...] }` | decide now, with what's just changed |
+| `{ doc }` | hold up a piece of paper |
+| `{ sfx }` `{ wait }` `{ pose }` `{ walk }` | timing |
+| `{ scene: "name" }` | a cutscene from the room's `scenes` |
+| `{ die: "id" }` | one of `DEATHS` |
+| `{ go: "room" }` | leave |
+
+Changes land together with the line before them. Put `set` before a line to
+change the picture first, or after it to change it as it's said.
+
+Other parts of a thing: `with` (an item used on it, `"*"` catches the rest),
+`topics` (conversation, offered after `talk`), `stand` (where Mel stands, so he
+isn't in front of what he's looking at), `hand` (what the Use button says),
+`also` (other words for people who type).
+
+## Drawing
+
+- Ink is `INK`, 2 to 3 wide. Flat colour, one shadow shape, light from the window.
+- Curves need to come from somewhere: hands go on arms, hoods go behind necks.
+- Letters are outlines (`text()`), so nothing depends on a font loading. Keep
+  about 4 units of space inside a sign.
+- Anything that moves on its own is an `actor`. Blinking lights go in `fx`.
+- Mel is about 180 tall. Feet go on the `floor` band. Leave it clear.
+- `rug`, `road` and `sky` are background: they only get the tap if nothing else
+  is close.

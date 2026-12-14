@@ -1,792 +1,566 @@
-// Engine orchestration: input pipeline (echo -> snapshot -> shell ->
-// parse -> resolve), room changes, and all state side effects. Room
-// behavior comes exclusively from JSON — nothing here knows any room.
-
-import { loadContent, type Content } from "./data";
+// Runs the scripts. Knows how to walk over, reach out, say a line, change
+// the picture and kill Mel. Doesn't know what any of it is about.
+import type { Choice, Entry, Response, Room, Step, Thing, Verb } from "./types";
 import { GameState, type Snapshot } from "./state";
-import { runEntries, type EngineContext } from "./resolver";
-import { tryShell } from "./shell";
-import { Scene, type SceneNpc, type SpriteSheet } from "./scene";
-import { UI, type SuggestionSet } from "./ui";
-import { decodeSave, encodeSave, readLocal, writeLocal, type SaveData } from "./save";
-import {
-  buildCandidates,
-  fill,
-  matchVerb,
-  normalize,
-  parse,
-  PREPS,
-  resolveSpan,
-  type Candidate,
-  type ParsedCommand,
-} from "./parser";
-import type { Facing, Hotspot, ResponseEntry, Room, RoomExit } from "./types";
-import { evalCondition } from "./resolver";
+import { passes, resolve } from "./resolver";
+import { norm, parse, type Noun } from "./parser";
+import { clearLocal, decodeSave, encodeSave, writeLocal, type SaveData } from "./save";
+import { Scene } from "./scene";
+import { Sound } from "./audio";
+import { UI, el } from "./ui";
+import { DEATHS, DEFAULTS, END, HINTS, ITEMS, LOST, MEL, PEOPLE, ROOMS, SAYINGS, START, SUDO } from "./story";
 
-const MAX_SUGGESTIONS = 6;
+type Focus = { kind: "thing" | "item"; id: string } | null;
 
-export class Engine {
-  private content: Content;
-  private state = new GameState();
-  private scene!: Scene;
-  private ui!: UI;
-  private images = new Map<string, HTMLImageElement>();
-  private lastSnapshot: Snapshot | null = null;
-  /** Set while a death overlay is up, so autosave stays one step back. */
-  private pendingDeath = false;
-  /** Per room: every score id authored in its JSON (onScoreComplete's own
-   *  entries excluded). Computed once — content stays pure data. */
-  private roomScoreIds = new Map<string, Set<string>>();
-  /** Hotspot id of the live conversation: while set, the empty command
-   *  line offers tappable "ask X about Y" chips. */
-  private topicContext: string | null = null;
-  /** Resolved sprite sheets by sprite id (data/sprites.json). */
-  private sheets = new Map<string, SpriteSheet | null>();
-  /** The outfit the player sprite last resolved to (avoids re-set spam). */
-  private playerSpriteId: string | null = null;
-  private readonly dev = new URLSearchParams(window.location.search).has("dev");
-
-  constructor() {
-    this.content = loadContent();
-    for (const room of this.content.rooms.values()) {
-      this.roomScoreIds.set(room.id, collectScoreIds(room));
-    }
-  }
-
-  boot(sceneEl: HTMLElement, uiEl: HTMLElement): void {
-    const verbs = Object.keys(this.content.verbs.verbs);
-    this.ui = new UI(uiEl, verbs, {
-      onSubmit: (raw) => {
-        this.ui.setInput("", this.ui.finePointer);
-        this.exec(raw);
-      },
-      onInputChanged: () => this.refreshSuggestions(),
-      onVerb: (verb) => this.composeVerb(verb),
-      onSuggestion: (s, run) => this.acceptSuggestion(s, run),
-      onItemTap: (name) => this.insertNoun(name),
-      onSteer: (key, down) => this.scene.steerKey(key, down),
-    });
-
-    this.scene = new Scene(
-      sceneEl,
-      this.state,
-      {
-        onHotspotTap: (h) => this.hotspotTap(h),
-        onExit: (exit) => this.tryExit(exit),
-        onDevPointer: (info) => this.ui.setDevInfo(info),
-      },
-      this.dev,
-    );
-
-    this.refreshInventory();
-    this.refreshSuggestions();
-
-    const saved = readLocal();
-    if (saved && this.content.rooms.has(saved.snap.roomId)) {
-      this.state.restore(saved.snap);
-      this.state.deathsFound = [...saved.deathsFound];
-      this.changeRoom(saved.snap.roomId, saved.snap.player, false);
-      this.narrate("Autosave restored. The outage, tragically, persists.", "sys");
-      this.refreshInventory();
-    } else {
-      this.changeRoom(this.content.game.startRoom);
-    }
-  }
-
-  // ---- rooms ---------------------------------------------------------
-
-  private currentRoom(): Room | undefined {
-    return this.content.rooms.get(this.state.roomId);
-  }
-
-  private backgroundFor(room: Room): HTMLImageElement | null {
-    const url = this.content.backgroundUrl(room.background);
-    if (!url) {
-      this.narrate(`[engine] missing background: ${room.background}`, "err");
-      return null;
-    }
-    return this.imageFor(url, room.background);
-  }
-
-  private imageFor(url: string, label: string): HTMLImageElement {
-    let img = this.images.get(url);
-    if (!img) {
-      img = new Image();
-      img.src = url;
-      img.decode().catch(() => {
-        this.narrate(`[engine] failed to load ${label}`, "err");
-      });
-      this.images.set(url, img);
-    }
-    return img;
-  }
-
-  // ---- sprites ---------------------------------------------------------
-
-  /** Sprite id -> sheet (image + layout), cached; null when unknown. */
-  private sheetFor(id: string): SpriteSheet | null {
-    if (this.sheets.has(id)) return this.sheets.get(id) ?? null;
-    const def = this.content.sprites.get(id);
-    const url = def && this.content.spriteUrl(def.sheet);
-    if (!def || !url) {
-      this.narrate(`[engine] unknown sprite: ${id}`, "err");
-      this.sheets.set(id, null);
-      return null;
-    }
-    const sheet: SpriteSheet = {
-      img: this.imageFor(url, def.sheet),
-      frameW: def.frameW,
-      frameH: def.frameH,
-      anchorX: def.anchor?.[0] ?? Math.floor(def.frameW / 2),
-      anchorY: def.anchor?.[1] ?? def.frameH - 1,
-      walkFps: def.walkFps ?? 9,
-      talkFps: def.talkFps ?? 6,
-    };
-    this.sheets.set(id, sheet);
-    return sheet;
-  }
-
-  /** First outfit-map entry whose condition passes names Mel's sheet.
-   *  The engine evaluates conditions; it never knows a flag's name. */
-  private refreshPlayerSprite(): void {
-    const outfits = this.content.game.player?.sprite ?? [];
-    let id: string | null = null;
-    for (const entry of outfits) {
-      if (!entry.if || evalCondition(entry.if, this.state)) {
-        id = entry.use;
-        break;
+/** Every ticket in the game, counted off the content itself. */
+function countTickets(): Set<string> {
+  const found = new Set<string>();
+  const dig = (v: unknown): void => {
+    if (Array.isArray(v)) v.forEach(dig);
+    else if (v && typeof v === "object")
+      for (const [k, x] of Object.entries(v)) {
+        if (k === "ticket" && typeof x === "string") found.add(x);
+        else dig(x);
       }
-    }
-    if (id === this.playerSpriteId) return;
-    this.playerSpriteId = id;
-    this.scene.setPlayerSprite(id ? this.sheetFor(id) : null);
-  }
-
-  /** NPCs standing in this room: every hotspot with a `sprite` block. A
-   *  `path` makes one patrol instead — the route, speed and dwell are
-   *  authored, so a moving NPC costs the engine no room knowledge. */
-  private npcsFor(room: Room): SceneNpc[] {
-    const npcs: SceneNpc[] = [];
-    for (const h of room.hotspots) {
-      if (!h.sprite) continue;
-      const sheet = this.sheetFor(h.sprite.use);
-      if (!sheet) continue;
-      const spec = h.sprite;
-      const npc: SceneNpc = { id: h.id, sheet, x: spec.at.x, y: spec.at.y };
-      if (spec.path && spec.path.length >= 2) {
-        const start = spec.path[0]!;
-        npc.x = start.x;
-        npc.y = start.y;
-        npc.patrol = {
-          path: spec.path,
-          speed: spec.speed ?? 24,
-          loop: spec.loop ?? "pingpong",
-          pauseMs: spec.pauseMs ?? 0,
-          leg: 0,
-          t: 0,
-          dir: 1,
-          wait: 0,
-          facing: "down",
-          moving: false,
-          animTime: 0,
-        };
-      }
-      npcs.push(npc);
-    }
-    return npcs;
-  }
-
-  private changeRoom(
-    id: string,
-    arrive?: { x: number; y: number; facing: Facing },
-    runOnEnter = true,
-  ): void {
-    const room = this.content.rooms.get(id);
-    if (!room) {
-      this.narrate(`[engine] no such room: ${id}`, "err");
-      return;
-    }
-    this.state.roomId = id;
-    this.topicContext = null;
-    const at = arrive ?? room.playerStart;
-    this.state.player.x = at.x;
-    this.state.player.y = at.y;
-    this.state.player.facing = at.facing;
-    this.scene.setRoom(room, this.backgroundFor(room));
-    this.scene.setNpcs(this.npcsFor(room));
-    this.refreshPlayerSprite();
-    this.refreshStatus();
-    if (runOnEnter) {
-      runEntries(room.onEnter, this.ctx());
-      this.checkScoreComplete();
-      this.autosave();
-    }
-    this.refreshStatus();
-    this.refreshInventory();
-    // A walked exit ends any conversation; the chip row must follow suit.
-    this.refreshSuggestions();
-  }
-
-  /** Walk-into-exit gatekeeper. Returns false when the gate held. */
-  private tryExit(exit: RoomExit): boolean {
-    // One step back from the threshold: anything that fires here (blocked
-    // snark, an onEnter death in the next room) retries to this moment.
-    this.lastSnapshot = this.state.snapshot();
-    if (exit.if && !evalCondition(exit.if, this.state)) {
-      runEntries(exit.blocked, this.ctx());
-      this.checkScoreComplete();
-      this.refreshPlayerSprite();
-      this.refreshStatus();
-      this.refreshInventory();
-      this.autosave();
-      return false;
-    }
-    this.changeRoom(exit.to, { ...exit.arrive });
-    return true;
-  }
-
-  /** The narrator settles the room's tab once its last score id lands. */
-  private checkScoreComplete(): void {
-    if (this.pendingDeath) return;
-    const room = this.currentRoom();
-    if (!room) return;
-    const ids = this.roomScoreIds.get(room.id);
-    if (!ids || ids.size === 0) return;
-    const flag = "__scorecomplete_" + room.id;
-    if (this.state.flags.has(flag)) return;
-    for (const id of ids) if (!this.state.awarded.has(id)) return;
-    this.state.flags.add(flag);
-    runEntries(room.onScoreComplete, this.ctx());
-  }
-
-  // ---- saves -----------------------------------------------------------
-
-  private saveData(): SaveData {
-    // While the death overlay is up the only way forward is the retry,
-    // so what persists is the pre-command snapshot (one step back).
-    const snap =
-      this.pendingDeath && this.lastSnapshot
-        ? this.lastSnapshot
-        : this.state.snapshot();
-    return { v: 1, snap, deathsFound: [...this.state.deathsFound] };
-  }
-
-  private autosave(): void {
-    writeLocal(this.saveData());
-  }
-
-  private exportSave(): string {
-    return encodeSave(this.saveData());
-  }
-
-  private importSave(raw: string): boolean {
-    const data = decodeSave(raw);
-    if (!data || !this.content.rooms.has(data.snap.roomId)) return false;
-    this.state.restore(data.snap);
-    this.state.deathsFound = [...data.deathsFound];
-    this.pendingDeath = false;
-    this.changeRoom(data.snap.roomId, data.snap.player, false);
-    this.autosave();
-    return true;
-  }
-
-  // ---- input pipeline ------------------------------------------------
-
-  exec(raw: string, nested = false): void {
-    const trimmed = raw.trim();
-    if (!trimmed) return;
-    if (!nested) {
-      this.ui.echo(trimmed);
-      this.lastSnapshot = this.state.snapshot();
-    }
-
-    const handled = tryShell(trimmed, {
-      content: this.content,
-      state: this.state,
-      candidates: () => this.candidates(),
-      narrate: (text, cls) => this.narrate(text, cls),
-      clearLog: () => this.ui.clearLog(),
-      exec: (input) => this.exec(input, true),
-      exportSave: () => this.exportSave(),
-      importSave: (raw) => this.importSave(raw),
-      hint: () => {
-        for (const h of this.content.hints.hints ?? []) {
-          if (!h.if || evalCondition(h.if, this.state)) return h.text;
-        }
-        return null;
-      },
-      scoreboard: () => {
-        const rows: { name: string; closed: number; open: number }[] = [];
-        let unopened = 0;
-        for (const room of this.content.rooms.values()) {
-          const ids = this.roomScoreIds.get(room.id);
-          if (!ids || ids.size === 0) continue;
-          let closed = 0;
-          for (const id of ids) if (this.state.awarded.has(id)) closed++;
-          if (closed > 0) rows.push({ name: room.name, closed, open: ids.size - closed });
-          else unopened += ids.size;
-        }
-        return { rows, unopened };
-      },
-    });
-    if (!handled) this.dispatch(trimmed);
-    this.checkScoreComplete();
-
-    this.refreshPlayerSprite();
-    this.refreshStatus();
-    this.refreshInventory();
-    this.refreshSuggestions();
-    if (!nested) this.autosave();
-  }
-
-  private candidates(): Candidate[] {
-    const room = this.currentRoom();
-    if (!room) return [];
-    return buildCandidates(room, this.state, this.content.items);
-  }
-
-  private dispatch(raw: string): void {
-    const verbsFile = this.content.verbs;
-    const result = parse(raw, verbsFile, this.candidates());
-
-    if (!result.ok) {
-      switch (result.reason) {
-        case "empty":
-          return;
-        case "unknownVerb":
-          this.narrate(fill(verbsFile.unknownVerb, { input: result.input }), "sys");
-          return;
-        case "needsObject":
-          this.narrate(
-            fill(verbsFile.needsObjectPrompt, { verb: result.verb }),
-            "sys",
-          );
-          return;
-        case "unknownObject":
-          this.narrate(
-            fill(verbsFile.unknownObject, { object: result.object }),
-            "sys",
-          );
-          return;
-      }
-    }
-
-    const cmd = result.cmd;
-    if (cmd.didYouMean) {
-      this.narrate(
-        fill(verbsFile.didYouMean, { suggestion: cmd.didYouMean }),
-        "sys",
-      );
-    }
-    this.perform(cmd);
-  }
-
-  /** Resolve a parsed command against the target object's response lists.
-   *  With OBJECT2 present ("use keycard on door"), the target is OBJECT2
-   *  and OBJECT becomes the instrument — `instrument`/`anyInstrument`
-   *  conditions see it. Topic commands resolve on OBJECT instead. */
-  private perform(cmd: ParsedCommand): void {
-    const verbDef = this.content.verbs.verbs[cmd.verb];
-    const fallback = () => {
-      if (verbDef) this.narrate(verbDef.default);
-    };
-
-    // A conversation ends when the player does something else; talking to
-    // (or asking) a topic-bearing hotspot re-opens it below.
-    this.topicContext = null;
-
-    if (cmd.topic !== undefined) {
-      this.performTopic(cmd, fallback);
-      return;
-    }
-
-    const target = cmd.object2 ?? cmd.object;
-    if (!target) {
-      // Bare LOOK (or "look around"): the room's authored survey.
-      if (cmd.verb === "look") {
-        const room = this.currentRoom();
-        if (runEntries(room?.lookAround, this.ctx())) return;
-      }
-      fallback();
-      return;
-    }
-    const instrumentId = cmd.object2 ? cmd.object?.id : undefined;
-    // A hotspot and a carried item can share the instrument's noun; honor
-    // both, or "use tag on terminal" silently misses because the shelf the
-    // tag came off of also answers to "tag".
-    const instrumentAlt = cmd.object2 ? cmd.objectAlt?.id : undefined;
-
-    if (target.kind === "hotspot") {
-      const room = this.currentRoom();
-      const hotspot = room?.hotspots.find((h) => h.id === target.id);
-      if (cmd.verb === "talk" && hotspot?.topics?.length) {
-        // Chatting with someone who has topics arms the tap path: the
-        // empty command line offers "ask X about Y" chips.
-        this.topicContext = hotspot.id;
-      }
-      // Talking at anyone with a standing sprite runs their talk cycle.
-      if (cmd.verb === "talk" && hotspot?.sprite) {
-        this.scene.npcTalk(hotspot.id);
-      }
-      const entries = hotspot?.responses?.[cmd.verb];
-      if (runEntries(entries, this.ctx(instrumentId, instrumentAlt))) return;
-      // The room named it but authored nothing for this verb; a carried
-      // item sharing the noun catches the command ("wear coat" works in
-      // the room the coat came from).
-      const alt = cmd.object2 ? cmd.object2Alt : cmd.objectAlt;
-      if (alt?.kind === "item") {
-        const item = this.content.items[alt.id];
-        if (runEntries(item?.responses?.[cmd.verb], this.ctx(instrumentId, instrumentAlt))) return;
-        if (cmd.verb === "look" && item?.look) {
-          this.narrate(item.look);
-          return;
-        }
-      }
-      fallback();
-      return;
-    }
-
-    // Inventory item target: authored responses first, bespoke look second.
-    const item = this.content.items[target.id];
-    if (runEntries(item?.responses?.[cmd.verb], this.ctx(instrumentId, instrumentAlt))) return;
-    if (cmd.verb === "look" && item?.look) {
-      this.narrate(item.look);
-      return;
-    }
-    fallback();
-  }
-
-  /** "talk/ask X about Y" — X's authored topics, then X's topicDefault,
-   *  then the verbs.json unknownTopic template. */
-  private performTopic(cmd: ParsedCommand, fallback: () => void): void {
-    const target = cmd.object;
-    const topic = cmd.topic ?? "";
-    if (!target) {
-      fallback();
-      return;
-    }
-    const room = this.currentRoom();
-    const hotspot =
-      target.kind === "hotspot"
-        ? room?.hotspots.find((h) => h.id === target.id)
-        : undefined;
-    if (hotspot?.topics?.length) this.topicContext = hotspot.id;
-    if (hotspot?.sprite) this.scene.npcTalk(hotspot.id);
-    const match = hotspot?.topics?.find((t) =>
-      t.match.some((m) => normalize(m).join(" ") === topic),
-    );
-    if (match && runEntries(match.responses, this.ctx())) return;
-    if (runEntries(hotspot?.topicDefault, this.ctx())) return;
-    const template = this.content.verbs.unknownTopic;
-    if (template) {
-      this.narrate(fill(template, { name: target.name, topic }), "sys");
-    } else {
-      fallback();
-    }
-  }
-
-  // ---- engine context (side effects for the resolver) -----------------
-
-  private ctx(instrumentId?: string, instrumentAltId?: string): EngineContext {
-    return {
-      state: this.state,
-      instrumentId,
-      instrumentAltId,
-      narrate: (text, cls) => this.narrate(text, cls),
-      award: (id, points) => this.award(id, points),
-      addItem: (id) => {
-        this.state.addItem(id);
-        this.refreshInventory();
-      },
-      removeItem: (id) => {
-        this.state.removeItem(id);
-        this.refreshInventory();
-      },
-      die: (id, text, title) => this.die(id, text, title),
-      gotoRoom: (id, arrive) => this.changeRoom(id, arrive),
-      showDocument: (spec) => {
-        let imageUrl: string | undefined;
-        if (spec.image) {
-          imageUrl = this.content.documentUrl(spec.image);
-          if (!imageUrl) {
-            this.narrate(`[engine] missing document image: ${spec.image}`, "err");
-          }
-        }
-        this.ui.showDocument({
-          style: spec.style,
-          title: spec.title,
-          body: spec.body,
-          imageUrl,
-          caption: spec.caption,
-        });
-      },
-    };
-  }
-
-  private narrate(text: string, cls = "narrate"): void {
-    this.ui.line(text, cls);
-  }
-
-  private award(id: string, points: number): void {
-    if (this.state.awarded.has(id)) return;
-    this.state.awarded.add(id);
-    this.state.score += points;
-    this.refreshStatus();
-    const open = this.content.game.maxScore - this.state.score;
-    this.narrate(
-      `${points} ticket${points === 1 ? "" : "s"} closed (${open} open)`,
-      "pts",
-    );
-  }
-
-  private die(id: string, text?: string, title?: string): void {
-    this.state.registerDeath(id);
-    this.pendingDeath = true;
-    // deaths.json is the single source of death copy (the M8 gallery reads
-    // it); inline room text only covers deaths the registry doesn't know.
-    const registered = this.content.deaths.deaths.find((d) => d.id === id);
-    const body =
-      registered?.text ??
-      text ??
-      "You die of an undocumented feature. (Register this death in data/deaths.json.)";
-    this.narrate(body, "err");
-    this.ui.showDeath(registered?.title ?? title ?? "SEGMENTATION FAULT", body, () => {
-      if (this.lastSnapshot) {
-        const snap = this.lastSnapshot;
-        this.state.restore(snap);
-        this.changeRoom(snap.roomId, snap.player, false);
-        this.narrate("Snapshot restored. It's one step earlier and you know one more way to die.", "sys");
-      }
-      this.pendingDeath = false;
-      this.autosave();
-      this.refreshStatus();
-      this.refreshInventory();
-    });
-  }
-
-  // ---- composition (verb strip, hotspot taps, autocomplete) -----------
-
-  private composeVerb(verb: string): void {
-    const tokens = normalize(this.ui.getInput());
-    const vm = matchVerb(tokens, this.content.verbs);
-    const rest = vm ? tokens.slice(vm.consumed) : tokens;
-    if (rest.length > 0) {
-      if (this.armInstrument(verb, rest)) return;
-      // Verb applied to something already named: fire immediately
-      // (Sierra icon-bar feel). Bare verb taps just start composing.
-      this.tapExec([verb, ...rest].join(" "));
-      return;
-    }
-    this.ui.setInput(verb + " ", true);
-  }
-
-  /** Sierra icon-bar rule: completing USE's object slot with a carried
-   *  item arms it as the instrument ("use cable on ") and waits for a
-   *  target tap. RUN still fires the bare one-object command (the parser
-   *  drops a dangling preposition). Hotspots stay immediate targets. */
-  private armInstrument(verb: string, span: string[]): boolean {
-    if (verb !== "use" || span.some((t) => PREPS.has(t))) return false;
-    const hit = resolveSpan(span, this.candidates());
-    if (!hit || hit.suggestion || hit.ref.kind !== "item") return false;
-    this.ui.setInput([verb, ...span, "on"].join(" ") + " ", true);
-    return true;
-  }
-
-  private hotspotTap(hotspot: Hotspot): void {
-    this.insertNoun(hotspot.name);
-  }
-
-  private insertNoun(name: string): void {
-    const tokens = normalize(this.ui.getInput());
-    if (matchVerb(tokens, this.content.verbs)) {
-      // Mid-command: the noun completes the object slot — and runs.
-      this.acceptSuggestion(name, true);
-    } else {
-      // No verb started: the tap names a new target — replace, don't
-      // stack ("window mug rack" is never a command).
-      this.ui.setInput(name, true);
-    }
-  }
-
-  /** Complete the object slot with `s`. Tap-completed verb+noun runs
-   *  immediately; typed input only ever runs via Enter/RUN (Tab passes
-   *  run=false). */
-  private acceptSuggestion(s: string, run = false): void {
-    const raw = this.ui.getInput();
-    const tokens = normalize(raw);
-    const vm = matchVerb(tokens, this.content.verbs);
-    if (!vm) {
-      // A chip that is a whole command (topic chips: "ask X about Y")
-      // runs on tap; anything else starts composing.
-      if (run && matchVerb(normalize(s), this.content.verbs)) {
-        this.tapExec(s);
-        return;
-      }
-      this.ui.setInput(s + " ", true);
-      return;
-    }
-    const verbTokens = tokens.slice(0, vm.consumed);
-    const rest = tokens.slice(vm.consumed);
-    let cut = -1;
-    for (let i = 0; i < rest.length; i++) {
-      if (PREPS.has(rest[i]!)) cut = i;
-    }
-    const head = rest.slice(0, cut + 1);
-    const line = [...verbTokens, ...head, s].join(" ");
-    if (run && cut === -1 && this.armInstrument(vm.verb, normalize(s))) return;
-    if (run) this.tapExec(line);
-    else this.ui.setInput(line + " ", true);
-  }
-
-  private tapExec(line: string): void {
-    this.ui.setInput("", this.ui.finePointer);
-    this.exec(line);
-  }
-
-  private refreshSuggestions(): void {
-    this.ui.setSuggestions(this.suggest(this.ui.getInput()));
-  }
-
-  /** Chips for the current input. The empty-line conversation row is
-   *  shell-completion shaped: the shared stem ("ask Dot about") renders
-   *  once, chips carry bare topics, and each tap still runs the whole
-   *  command — six full-command chips stacked a row apiece on landscape
-   *  phones and buried the log. */
-  private suggest(raw: string): SuggestionSet {
-    // Empty input suggests nothing — the verb strip already offers the
-    // verbs — unless a conversation is live, in which case the line
-    // offers every ask, tap-to-run. No MAX cap here: this row IS the
-    // tap path's topic list (Kim's seventh topic was being sliced off),
-    // and the row scrolls past two rows.
-    if (raw.trim() === "") {
-      if (!this.topicContext) return { chips: [] };
-      const npc = this.currentRoom()?.hotspots.find(
-        (h) => h.id === this.topicContext,
-      );
-      const topics = (npc?.topics ?? [])
-        .map((t) => t.match[0] ?? "")
-        .filter(Boolean);
-      if (topics.length === 0) return { chips: [] };
-      const stem = `ask ${npc!.name} about`;
-      return {
-        stem,
-        chips: topics.map((m) => ({ label: m, value: `${stem} ${m}` })),
-      };
-    }
-    return {
-      chips: this.completions(raw).map((s) => ({ label: s, value: s })),
-    };
-  }
-
-  private completions(raw: string): string[] {
-    const verbs = Object.keys(this.content.verbs.verbs);
-    const tokens = normalize(raw);
-    const vm = matchVerb(tokens, this.content.verbs);
-    const trailingSpace = /\s$/.test(raw);
-
-    if (!vm) {
-      const first = tokens[0];
-      if (tokens.length === 1 && !trailingSpace && first) {
-        return verbs.filter((v) => v.startsWith(first) && v !== first);
-      }
-      return [];
-    }
-
-    const rest = tokens.slice(vm.consumed);
-    let cut = -1;
-    for (let i = 0; i < rest.length; i++) {
-      if (PREPS.has(rest[i]!)) cut = i;
-    }
-    const tail = rest.slice(cut + 1).join(" ");
-
-    // After "talk/ask X about", offer X's authored topics — discoverable
-    // conversation beats guess-the-noun.
-    if (vm.verb === "talk" && cut >= 0 && rest[cut] === "about") {
-      const npc = resolveSpan(rest.slice(0, cut), this.candidates());
-      if (npc && npc.ref.kind === "hotspot") {
-        const hotspot = this.currentRoom()?.hotspots.find(
-          (h) => h.id === npc.ref.id,
-        );
-        return (hotspot?.topics ?? [])
-          .map((t) => t.match[0] ?? "")
-          .filter((m) => m && m !== tail && m.startsWith(tail))
-          .slice(0, MAX_SUGGESTIONS);
-      }
-      return [];
-    }
-
-    const room = this.currentRoom();
-    const names: string[] = [];
-    for (const h of room?.hotspots ?? []) names.push(h.name);
-    for (const id of this.state.inventory) {
-      const item = this.content.items[id];
-      if (item) names.push(item.name);
-    }
-
-    const seen = new Set<string>();
-    const out: string[] = [];
-    for (const name of names) {
-      const norm = normalize(name).join(" ");
-      if (!norm || seen.has(norm)) continue;
-      seen.add(norm);
-      if (norm === tail) continue;
-      if (norm.startsWith(tail)) out.push(name);
-      if (out.length >= MAX_SUGGESTIONS) break;
-    }
-    return out;
-  }
-
-  // ---- UI refresh ------------------------------------------------------
-
-  private refreshStatus(): void {
-    const room = this.currentRoom();
-    this.ui.setStatus(
-      room?.name ?? "…",
-      this.state.score,
-      this.content.game.maxScore,
-    );
-  }
-
-  private refreshInventory(): void {
-    this.ui.setInventory(
-      this.state.inventory.map((id) => this.content.items[id]?.name ?? id),
-    );
-  }
-
-  // Debug/test handle (window.spof) — not part of the game contract.
-  get debug() {
-    return {
-      state: this.state,
-      content: this.content,
-      exec: (raw: string) => this.exec(raw),
-      sprites: {
-        player: () => this.playerSpriteId,
-        npcs: () => this.scene.npcIds(),
-        talking: () => this.scene.npcTalking(),
-        pose: (id: string) => this.scene.npcPose(id),
-      },
-    };
-  }
+  };
+  dig(ROOMS);
+  return found;
 }
 
-/** Every score id authored in a room's JSON — the set onScoreComplete
- *  waits for. Ids inside onScoreComplete itself are excluded, so a
- *  completion bonus can't make its own trigger unsatisfiable. */
-function collectScoreIds(room: Room): Set<string> {
-  const ids = new Set<string>();
-  const scan = (entries?: ResponseEntry[]) => {
-    for (const entry of entries ?? []) {
-      for (const action of entry.do ?? []) {
-        if ("score" in action) ids.add(action.score.id);
-      }
-    }
-  };
-  scan(room.onEnter);
-  for (const exit of room.exits) scan(exit.blocked);
-  for (const h of room.hotspots) {
-    for (const list of Object.values(h.responses ?? {})) scan(list);
-    for (const t of h.topics ?? []) scan(t.responses);
-    scan(h.topicDefault);
+export class Engine {
+  readonly state = new GameState();
+  readonly sound = new Sound();
+  readonly ui: UI;
+  readonly scene: Scene;
+  readonly total = countTickets().size;
+  private turn = 0;
+  private busy = false;
+  private chatting = false;
+  /** On his way to do something. Another tap changes his mind. */
+  private going = false;
+  private focus: Focus = null;
+  private armed: string | null = null;
+  private snap: Snapshot;
+  private low = false;
+  private tapped = { id: "", at: 0 };
+  private quiet = 0;
+  /** Set by main: what "back to the title" does. */
+  onTitle: () => void = () => {};
+
+  constructor(root: HTMLElement) {
+    this.ui = new UI(root, {
+      verb: (v) => this.press(v),
+      item: (id) => this.pocket(id),
+      command: (t) => this.typed(t),
+      menu: () => void this.menu(),
+      steer: (k, down) => {
+        if (down && this.free) this.ui.hide();
+        this.scene.key(k, down && this.free);
+      },
+      dismiss: () => this.free && this.ui.hide(),
+    }, PEOPLE);
+    this.scene = new Scene(this.ui.stage, {
+      tap: (x, y, id) => this.tap(x, y, id),
+      hover: (id) => this.ui.hover(id && this.free && this.present(id) ? this.label(id) : null),
+    });
+    this.scene.onStep = () => this.sound.sfx("step");
+    this.snap = this.state.snapshot();
   }
-  return ids;
+
+  // ---- getting in and out of the game --------------------------------------
+
+  private get room(): Room {
+    return ROOMS[this.state.room]!;
+  }
+
+  private get free(): boolean {
+    return !this.busy && !this.ui.waiting && !this.ui.picking;
+  }
+
+  fresh(): void {
+    const r = ROOMS[START]!;
+    this.state.restore({ room: START, flags: [], items: [], tickets: [], counts: {}, at: { x: r.start.x, y: r.start.y, flip: !!r.start.flip } });
+  }
+
+  use(save: SaveData): boolean {
+    if (!ROOMS[save.snap.room]) return false;
+    this.state.restore(save.snap);
+    this.state.items = this.state.items.filter((i) => ITEMS[i]);
+    this.state.deaths = save.deaths.filter((d) => DEATHS[d]);
+    return true;
+  }
+
+  /** Put the current room on screen. */
+  async show(): Promise<void> {
+    this.setFocus(null);
+    this.ui.hide();
+    this.scene.paused = true;
+    await this.scene.setRoom(this.room, this.view(), this.state.flags.has("worn"), this.state.at);
+    this.refresh();
+    this.scene.paused = false;
+  }
+
+  /** Walk in and see what's going on. */
+  async arrive(): Promise<void> {
+    const me = this.begin();
+    this.sound.music(this.room.music ?? null);
+    this.busy = true;
+    await this.perform(resolve(this.room.enter, this.state, `${this.room.id}.enter`) ?? [], me);
+    this.finish(me);
+  }
+
+  /** Pick up where you left off, with a look around to remember where that was. */
+  async resume(): Promise<void> {
+    this.sound.music(this.room.music ?? null);
+    await this.remark(this.room.survey, `${this.room.id}.survey`);
+  }
+
+  save(): void {
+    this.state.at = this.scene.where;
+    writeLocal(this.data());
+  }
+
+  private data = (): SaveData => ({ v: 2, snap: this.state.snapshot(), deaths: [...this.state.deaths] });
+
+  // ---- keeping the picture honest ---------------------------------------------
+
+  private view(): Record<string, boolean> {
+    return Object.fromEntries(Object.entries(this.room.view).map(([k, c]) => [k, passes(c, this.state)]));
+  }
+
+  private refresh(up = false): void {
+    const r = this.room;
+    const gone = new Set<string>();
+    for (const a of r.actors ?? []) if (!passes(a.if, this.state)) gone.add(a.id);
+    this.scene.setView(this.view(), this.state.flags.has("worn"), gone);
+    if (this.armed && !this.state.has(this.armed)) this.armed = null;
+    this.ui.items(this.state.items.map((id) => ({ id, name: ITEMS[id]!.name, icon: ITEMS[id]!.icon })), this.armed);
+    this.ui.score(this.state.tickets.size, this.total, up);
+  }
+
+  private thing(id: string): Thing | undefined {
+    return id === "mel" ? MEL : this.room.things[id];
+  }
+
+  private present(id: string): boolean {
+    const t = this.thing(id);
+    return !!t && passes(t.if, this.state);
+  }
+
+  private label(id: string): string {
+    const n = this.thing(id)?.name ?? "";
+    return n.charAt(0).toUpperCase() + n.slice(1);
+  }
+
+  private setFocus(f: Focus): void {
+    this.focus = f;
+    if (!f) return this.ui.idle();
+    if (f.kind === "item") {
+      const name = ITEMS[f.id]!.name;
+      return this.ui.focus(name.charAt(0).toUpperCase() + name.slice(1), [["look", "Look"], ["lick", "Lick"]], "Tap what it's for");
+    }
+    const t = this.thing(f.id)!;
+    const verbs: [Verb, string][] = [["look", "Look"], ["use", t.hand ?? "Use"], ["talk", "Talk"], ["lick", "Lick"]];
+    this.ui.focus(this.label(f.id), verbs);
+  }
+
+  // ---- what the player did -------------------------------------------------------
+
+  /** True if this tap was spent moving the conversation along. */
+  private spent(): boolean {
+    if (this.ui.waiting) {
+      if (!this.ui.justSpoke) this.ui.advance();
+      return true;
+    }
+    if (this.chatting) {
+      this.ui.unpick();
+      return false;
+    }
+    return this.busy || this.ui.picking;
+  }
+
+  private tap(x: number, y: number, hit: string | null): void {
+    this.sound.wake();
+    if (this.spent()) return;
+    const id = hit && this.present(hit) ? hit : null;
+    if (id && this.armed) {
+      const item = this.armed;
+      this.arm(null);
+      this.setFocus({ kind: "thing", id });
+      return void this.command(id, "with", x, y, item);
+    }
+    const now = performance.now();
+    const twice = id !== null && this.tapped.id === id && now - this.tapped.at < 380;
+    this.tapped = { id: id ?? "", at: now };
+    if (!id || id === "rug" || id === "road") {
+      if (!twice) {
+        this.begin();
+        this.ui.hide();
+        if (!id) this.setFocus(null);
+        void this.scene.walkTo(x, y);
+      }
+      if (!id) return;
+    }
+    this.setFocus({ kind: "thing", id });
+    void this.command(id, twice ? "use" : "look", x, y);
+  }
+
+  private press(v: Verb): void {
+    this.sound.wake();
+    const f = this.focus;
+    if (this.ui.waiting) this.ui.advance();
+    if (!f || this.spent()) return;
+    if (f.kind === "item") return void this.handle(f.id, v);
+    const s = this.scene.spot(f.id);
+    void this.command(f.id, v, s?.x ?? this.scene.where.x, s?.y ?? 200);
+  }
+
+  private arm(id: string | null): void {
+    this.armed = id;
+    this.refresh();
+  }
+
+  private pocket(id: string): void {
+    this.sound.wake();
+    if (this.spent()) return;
+    if (this.armed === id) {
+      this.arm(null);
+      this.setFocus(null);
+      return this.ui.hide();
+    }
+    this.arm(id);
+    this.setFocus({ kind: "item", id });
+    void this.handle(id, "look");
+  }
+
+  private typed(raw: string): void {
+    this.sound.wake();
+    if (this.spent()) return;
+    const plain = raw.toLowerCase().trim().replace(/[.!?]+$/, "");
+    if (plain.startsWith("sudo")) return void this.remark(SUDO);
+    if (plain === "save" || plain === "load") return void this.code();
+    if (plain === "hint") return void this.hint();
+    const egg = SAYINGS[plain] ?? (plain === "i" ? SAYINGS["inventory"] : undefined);
+    if (egg) return void this.remark(egg);
+    const nouns: Noun[] = [];
+    const add = (id: string, kind: Noun["kind"], words: string[]) => words.forEach((w) => nouns.push({ id, kind, phrase: norm(w).join(" ") }));
+    for (const [id, t] of [...Object.entries(this.room.things), ["mel", MEL] as [string, Thing]]) if (this.present(id)) add(id, "thing", [t.name, ...(t.also ?? [])]);
+    for (const id of this.state.items) add(id, "item", [ITEMS[id]!.name, ...(ITEMS[id]!.also ?? [])]);
+    const c = parse(raw, nouns);
+    const go = (id: string, v: Verb | "with", item?: string) => {
+      const s = this.scene.spot(id);
+      this.setFocus({ kind: "thing", id });
+      void this.command(id, v, s?.x ?? this.scene.where.x, s?.y ?? 200, item);
+    };
+    switch (c.do) {
+      case "survey": return void this.remark(this.room.survey, `${this.room.id}.survey`);
+      case "go": {
+        const way = this.room.ways?.[c.way];
+        return way && this.present(way) ? go(way, "use") : void this.remark("You head that way until you run out of room.");
+      }
+      case "with": return go(c.target, "with", c.item);
+      case "bare": return void this.remark(c.verb === "talk" ? "To whom? You're open to suggestions." : `${c.verb.charAt(0).toUpperCase() + c.verb.slice(1)} what?`);
+      case "missing": return void this.remark(c.verb === "with" ? `You don't have a ${c.noun}. You check twice, to be polite.` : `You don't see a ${c.noun} here.`);
+      case "unknown": return void this.remark([{ loop: LOST }], "lost");
+      default:
+        if (c.kind === "thing") return go(c.target, c.do);
+        this.setFocus({ kind: "item", id: c.target });
+        return void this.handle(c.target, c.do);
+    }
+  }
+
+  // ---- doing it ----------------------------------------------------------------------
+
+  private begin(): number {
+    this.busy = false;
+    this.chatting = false;
+    this.going = false;
+    this.scene.talking = null;
+    return ++this.turn;
+  }
+
+  private finish(me: number): void {
+    if (me !== this.turn) return;
+    this.busy = false;
+    this.chatting = false;
+    this.scene.paused = false;
+    const f = this.focus;
+    if (f && (f.kind === "item" ? !this.state.has(f.id) : !this.present(f.id))) this.setFocus(null);
+    this.save();
+  }
+
+  private mark(): void {
+    this.state.at = this.scene.where;
+    this.snap = this.state.snapshot();
+  }
+
+  private async remark(r: Response, key = "remark"): Promise<void> {
+    const me = this.begin();
+    this.low = false;
+    await this.perform(resolve(r, this.state, key) ?? [], me);
+    this.finish(me);
+  }
+
+  /** Something in your pocket. */
+  private async handle(id: string, v: Verb): Promise<void> {
+    const me = this.begin();
+    const it = ITEMS[id]!;
+    this.low = false;
+    this.busy = true;
+    const key = `item.${id}.${v}`;
+    await this.perform(
+      (v === "look" ? resolve(it.look, this.state, key) : v === "lick" ? resolve(it.lick, this.state, key) : ["Tap the thing you want to use it on. It's in your hand."]) ?? this.shrug(v), me);
+    this.finish(me);
+  }
+
+  private shrug(v: Verb | "with"): Step[] {
+    return resolve([{ loop: DEFAULTS[v] }], this.state, `shrug.${v}`) ?? [];
+  }
+
+  private async command(id: string, v: Verb | "with", x: number, y: number, item?: string): Promise<void> {
+    const me = this.begin();
+    const t = this.thing(id);
+    if (!t) return;
+    this.mark();
+    this.scene.pose("", 0);
+    this.low = y < 150;
+    const here = this.scene.where.x;
+    if (v === "look") {
+      this.scene.lookToward(x);
+      // Close enough to see, not so close he's in the way.
+      if (Math.abs(x - here) > 270) void this.scene.walkTo(x - Math.sign(x - here) * 150);
+      else if (id !== "rug" && id !== "road") this.scene.stop();
+      this.scene.face(x);
+    } else if (id !== "mel") {
+      this.ui.hide();
+      this.going = true;
+      const ok = await this.scene.walkTo(t.stand ?? x - Math.sign(x - here || 1) * 34);
+      if (me !== this.turn) return;
+      this.going = false;
+      if (!ok) return;
+      this.mark();
+      this.scene.face(x);
+      if (v !== "talk") this.scene.pose("reach", 520);
+    }
+    this.busy = true;
+    const key = `${this.room.id}.${id}.${v}`;
+    const r: Response | undefined = v === "with" ? t.with?.[item!] ?? t.with?.["*"] : t[v];
+    const steps = resolve(r, this.state, v === "with" ? `${key}.${item}` : key) ?? this.shrug(v);
+    const chat = v === "talk" && !!t.topics?.length;
+    const alive = await this.perform(steps, me, chat);
+    if (alive && chat) await this.chat(id, t.topics!, me);
+    this.finish(me);
+  }
+
+  /** Ask about things until one of you has had enough. */
+  private async chat(id: string, topics: Choice[], me: number): Promise<void> {
+    for (;;) {
+      if (me !== this.turn || !this.present(id)) return;
+      const open = topics.map((c, i) => ({ c, key: `topic.${this.room.id}.${id}.${i}` })).filter(({ c }) => passes(c.if, this.state));
+      if (!open.length) return;
+      this.chatting = true;
+      this.scene.paused = true;
+      const n = await this.ui.pick([...open.map(({ c, key }) => ({ label: c.say, old: !!this.state.counts[key] })), { label: "Never mind.", bye: true }]);
+      if (me !== this.turn) return;
+      this.chatting = false;
+      const o = open[n];
+      if (!o) return this.ui.hide();
+      this.state.counts[o.key] = 1;
+      if (!(await this.perform(o.c.do, me, true))) return;
+    }
+  }
+
+  /** Play a script. False if it was cut short. `menu`: choices come next. */
+  private async perform(script: Step[], me: number, menu = false): Promise<boolean> {
+    const q: Step[] = [...script];
+    let spoke = false;
+    this.busy = true;
+    this.scene.paused = true;
+    // Small changes land with the words they belong to.
+    const settle = () => {
+      let up = false, dirty = false;
+      for (;;) {
+        const s = q[0];
+        if (s === undefined || typeof s === "string" || Array.isArray(s)) break;
+        const st = this.state;
+        if ("check" in s) {
+          q.splice(0, 1, ...(resolve(s.check, st, this.keyFor(s.check)) ?? []));
+          continue;
+        }
+        if ("set" in s) st.flags.add(s.set);
+        else if ("clear" in s) st.flags.delete(s.clear);
+        else if ("give" in s) { if (!st.has(s.give)) st.items.push(s.give); }
+        else if ("lose" in s) st.items = st.items.filter((i) => i !== s.lose);
+        else if ("ticket" in s) {
+          if (!st.tickets.has(s.ticket)) {
+            st.tickets.add(s.ticket);
+            up = true;
+          }
+        } else if ("sfx" in s && q.slice(1).every((n) => typeof n === "object" && !Array.isArray(n) && ("set" in n || "ticket" in n))) this.sound.sfx(s.sfx);
+        else break;
+        dirty = true;
+        q.shift();
+      }
+      if (dirty) this.refresh(up);
+      if (up) this.sound.sfx("ticket");
+    };
+    for (;;) {
+      settle();
+      const s = q.shift();
+      if (s === undefined) break;
+      if (me !== this.turn) return false;
+      if (typeof s === "string" || Array.isArray(s)) {
+        spoke = true;
+        const [who, line] = typeof s === "string" ? [null, s] : s;
+        settle();
+        const next = q[0];
+        const asks = next !== undefined && typeof next === "object" && !Array.isArray(next) && "ask" in next;
+        this.voice(who, line);
+        await this.ui.page(line, who, next !== undefined && !asks, this.low);
+        this.scene.talking = null;
+      } else if ("ask" in s) {
+        const open = s.ask.filter((c) => passes(c.if, this.state));
+        const n = await this.ui.pick(open.map((c) => ({ label: c.say })));
+        if (me !== this.turn) return false;
+        const c = open[n];
+        if (c) q.unshift(...c.do);
+      } else if ("sfx" in s) this.sound.sfx(s.sfx);
+      else if ("wait" in s) await this.scene.sleep(s.wait);
+      else if ("pose" in s) this.scene.pose(s.pose, s.ms);
+      else if ("walk" in s) await this.scene.walkTo(s.walk);
+      else if ("doc" in s) {
+        this.ui.hide();
+        await this.ui.doc(s.doc);
+      } else if ("scene" in s) {
+        this.ui.hide();
+        spoke = false;
+        await this.room.scenes?.[s.scene]?.(this.scene.stage({
+          sfx: (n) => this.sound.sfx(n),
+          say: (p) => {
+            const [who, line] = typeof p === "string" ? [null, p] : p;
+            this.voice(who, line);
+            return this.ui.page(line, who, true, this.low).then(() => this.ui.hide());
+          },
+        }));
+      } else if ("go" in s) {
+        const r = ROOMS[s.go]!;
+        this.state.room = s.go;
+        this.state.at = { x: s.x ?? r.start.x, y: r.start.y, flip: s.flip ?? !!r.start.flip };
+        this.arm(null);
+        await this.show();
+        this.save();
+        this.mark();
+        void this.arrive();
+        return false;
+      } else if ("die" in s) {
+        await this.die(s.die);
+        return false;
+      } else if ("end" in s) {
+        await this.end();
+        return false;
+      }
+      if (me !== this.turn) return false;
+    }
+    if (!spoke && !menu) this.scene.paused = false;
+    return me === this.turn;
+  }
+
+  /** Shared judgement calls keep one counter, wherever they're asked from. */
+  private keys = new Map<Entry[], string>();
+  private keyFor(e: Entry[]): string {
+    let k = this.keys.get(e);
+    if (!k) {
+      const first = JSON.stringify(e);
+      let h = 0;
+      for (let i = 0; i < first.length; i++) h = (h * 31 + first.charCodeAt(i)) | 0;
+      this.keys.set(e, (k = "check." + (h >>> 0).toString(36)));
+    }
+    return k;
+  }
+
+  private voice(who: string | null, line: string): void {
+    clearTimeout(this.quiet);
+    this.scene.talking = who;
+    if (who) this.sound.mumble(PEOPLE[who]?.pitch ?? 0, line);
+    this.quiet = window.setTimeout(() => (this.scene.talking = null), Math.min(2600, 300 + line.length * 34));
+  }
+
+  // ---- the two ways a day can go --------------------------------------------------------
+
+  private async back(): Promise<void> {
+    this.state.restore(this.snap);
+    await this.show();
+    this.finish(this.begin());
+  }
+
+  private async die(id: string): Promise<void> {
+    const first = !this.state.deaths.includes(id);
+    if (first) this.state.deaths.push(id);
+    this.sound.sfx("die");
+    this.ui.hide();
+    await this.ui.death(DEATHS[id]!, this.state.deaths.length, Object.keys(DEATHS).length);
+    await this.back();
+  }
+
+  private async end(): Promise<void> {
+    this.ui.hide();
+    this.sound.music("title");
+    const row = (a: string, b: string) => [el("dt", {}, a), el("dd", {}, b)];
+    const stay = await this.ui.note(END.title, [el("p", {}, END.text), el("dl", {},
+      ...row("Tickets closed", `${this.state.tickets.size} of ${this.total}`),
+      ...row("Ways you died", `${this.state.deaths.length} of ${Object.keys(DEATHS).length}`))], END.stay, END.leave);
+    await this.back();
+    this.sound.music(this.room.music ?? null);
+    if (!stay) this.onTitle();
+  }
+
+  // ---- the menu -----------------------------------------------------------------------------
+
+  private async menu(): Promise<void> {
+    this.sound.wake();
+    const c = await this.ui.menu([
+      { id: "hint", label: "I'm stuck" },
+      { id: "sound", label: this.sound.on ? "Turn the sound off" : "Turn the sound on" },
+      { id: "deaths", label: `Ways you've died (${this.state.deaths.length} of ${Object.keys(DEATHS).length})` },
+      { id: "save", label: "Save code" },
+      { id: "over", label: "Start over" },
+      { id: "close", label: "Back to work" },
+    ]);
+    if (c === "sound") this.sound.toggle();
+    if (c === "hint") return this.hint();
+    if (c === "save") return this.code();
+    if (c === "deaths") {
+      await this.ui.note("Ways you've died", [el("ul", { class: "graves" }, ...Object.entries(DEATHS).map(([id, d]) =>
+        this.state.deaths.includes(id) ? el("li", {}, el("b", {}, d.title), d.text) : el("li", { class: "no" }, el("b", {}, "Not yet"), d.hint)))], "Close");
+    }
+    if (c === "over" && (await this.ui.note("Start over?", [el("p", {}, "You'll lose your tickets and your pockets. You keep the ways you've died. Those are yours.")], "Start over", "Never mind"))) {
+      this.turn++;
+      this.ui.unpick();
+      clearLocal();
+      this.fresh();
+      await this.show();
+      await this.arrive();
+    }
+  }
+
+  private async hint(): Promise<void> {
+    if (!this.free && !this.chatting) return;
+    if (this.chatting) this.ui.unpick();
+    const i = HINTS.findIndex((h) => (!h.room || h.room === this.state.room) && passes(h.if, this.state));
+    if (i >= 0) await this.remark([{ seq: HINTS[i]!.say }], `hint.${i}`);
+  }
+
+  private async code(): Promise<void> {
+    if (!this.free) return;
+    this.state.at = this.scene.where;
+    let loaded = false;
+    await this.ui.code(encodeSave(this.data()), (raw) => {
+      const d = decodeSave(raw);
+      return (loaded = !!d && this.use(d));
+    });
+    if (!loaded) return;
+    this.begin();
+    await this.show();
+    await this.resume();
+  }
 }

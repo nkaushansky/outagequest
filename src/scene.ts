@@ -1,733 +1,540 @@
-// Canvas scene: true 320x180 backbuffer upscaled with nearest-neighbor.
-// Backgrounds, player sprite, NPC sprites and walk animation live here.
-// No text is ever rendered into the canvas — all UI is DOM (see ui.ts).
+// The stage: draws the room, walks Mel around it, and knows what you
+// tapped. Drawings are SVG, rasterised once per state, then composited.
+import type { Actor, Room, Stage, View } from "./types";
+import { DEFS } from "./art/kit";
+import { MEL_FRAMES, mel } from "./art/mel";
 
-import type { Facing, Hotspot, Pt, Room, RoomExit } from "./types";
-import type { GameState } from "./state";
-import {
-  clampIntoPolygon,
-  dist,
-  nearPolygon,
-  pointInPolygon,
-} from "./geometry";
+const H = 360;
+const MEL_BOX = { x: -80, y: -208, w: 160, h: 224, k: 0.92 };
 
-export const INTERNAL_W = 320;
-export const INTERNAL_H = 180;
-
-const WALK_SPEED = 70; // px/sec in internal space
-const HOTSPOT_PAD = 5; // generous hit-testing
-const HIGHLIGHT_MS = 450;
-const MARKER_MS = 350;
-/** How long an NPC's talk cycle runs after a talk/ask lands on them. */
-const TALK_MS = 2600;
-
-// Placeholder sprite palette — the fallback when a sheet is missing or
-// still loading (and the pre-M3.5 look). Explicit colors.
-const C_SHADOW = "rgba(0, 0, 0, 0.35)";
-const C_LEGS = "#2E3742";
-const C_TORSO = "#55606E";
-const C_HEAD = "#C9A281";
-const C_HAIR = "#3A2E28";
-const C_HIGHLIGHT = "#FFE066";
-const C_MARKER = "#FFE066";
-const C_LETTERBOX = "#000000";
-
-/** A resolved sprite sheet: image + layout from data/sprites.json.
- *  Walker sheets: 4 rows (down/left/right/up), col 0 idle + walk cols.
- *  Static sheets: 1 row, col 0 idle + talk cols. */
-export interface SpriteSheet {
-  img: HTMLImageElement;
-  frameW: number;
-  frameH: number;
-  anchorX: number;
-  anchorY: number;
-  walkFps: number;
-  talkFps: number;
+function canvas(w: number, h: number): HTMLCanvasElement {
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w));
+  c.height = Math.max(1, Math.round(h));
+  return c;
 }
 
-/** Live state of a patrolling NPC. Authored fields come from the room's
- *  `sprite` block; the rest is this room visit's walk bookkeeping, reset
- *  on every entry so a patrol is deterministic from the door. */
-export interface NpcPatrol {
-  path: Pt[];
-  speed: number;
-  loop: "pingpong" | "cycle";
-  pauseMs: number;
-  /** Waypoint index currently being travelled FROM. */
-  leg: number;
-  /** Progress along the current leg, 0..1. */
-  t: number;
-  /** +1 forward through the path, -1 back (pingpong only). */
-  dir: 1 | -1;
-  /** Remaining dwell at the waypoint, seconds. */
-  wait: number;
-  facing: Facing;
-  moving: boolean;
-  animTime: number;
+/** SVG text in, pixels out. */
+function raster(inner: string, box: [number, number, number, number], scale: number, attrs = ""): Promise<HTMLCanvasElement> {
+  return new Promise((ok, no) => {
+    const [x, y, w, h] = box;
+    const out = canvas(w * scale, h * scale);
+    const img = new Image();
+    img.onload = () => {
+      out.getContext("2d", { willReadFrequently: scale === 1 })!.drawImage(img, 0, 0, out.width, out.height);
+      ok(out);
+    };
+    img.onerror = () => no(new Error("a drawing failed to load"));
+    img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${x} ${y} ${w} ${h}" width="${out.width}" height="${out.height}" ${attrs}>${DEFS}${inner}</svg>`);
+  });
 }
 
-/** An NPC standing — or patrolling — in the room (a hotspot `sprite`). */
-export interface SceneNpc {
-  id: string;
-  sheet: SpriteSheet;
-  x: number;
-  y: number;
-  patrol?: NpcPatrol;
+interface Hit {
+  ids: string[];
+  data: Uint8ClampedArray;
+  w: number;
 }
-
-const FACING_ROW: Record<Facing, number> = { down: 0, left: 1, right: 2, up: 3 };
-
-function sheetReady(s: SpriteSheet): boolean {
-  return s.img.complete && s.img.naturalWidth > 0;
-}
-
-// Dev-mode overlay palette (?dev=1) — polygon authoring aid, never shipped UI.
-const C_DEV_WALKABLE = "#46FF7A";
-const C_DEV_HOTSPOT = "#FFC94A";
-const C_DEV_EXIT = "#4AD8FF";
 
 export interface SceneCallbacks {
-  onHotspotTap(hotspot: Hotspot): void;
-  /** Returns false when a gated exit refused the crossing. */
-  onExit(exit: RoomExit): boolean;
-  /** Dev mode only: pointer position report, e.g. "143,79 monitors". */
-  onDevPointer?(info: string): void;
+  tap(x: number, y: number, thing: string | null): void;
+  hover(thing: string | null): void;
 }
 
-/** Finger travel (CSS px) before a press stops being a tap and becomes a
- *  drag-to-walk. Generous enough that shaky taps stay taps. */
-const DRAG_START_PX = 10;
-
 export class Scene {
-  private canvas: HTMLCanvasElement;
-  private ctx: CanvasRenderingContext2D;
+  readonly canvas: HTMLCanvasElement;
+  private c: CanvasRenderingContext2D;
   private room: Room | null = null;
-  private bg: HTMLImageElement | null = null;
-  private state: GameState;
-  private cb: SceneCallbacks;
+  private view: View = {};
+  private gone = new Set<string>();
+  private offstage = new Set<string>();
+  private scale = 2;
+  private cssW = 640;
+  private cssH = 360;
+  private vw = 640;
+  private cam = 0;
+  private panTo: number | null = null;
+  private panning: { from: number; to: number; t0: number; ms: number; ok: () => void } | null = null;
+  private mel = { x: 0, y: 0, flip: false, tx: 0, ty: 0, speed: 0.2, pose: "", until: 0, hidden: false, worn: false };
+  private arrive: ((ok: boolean) => void) | null = null;
+  private cache = new Map<string, { v: HTMLCanvasElement | null; p: Promise<HTMLCanvasElement> }>();
+  private shown: { bg?: HTMLCanvasElement; light?: HTMLCanvasElement; fore?: HTMLCanvasElement; mel: Record<string, HTMLCanvasElement> } = { mel: {} };
+  private hit: Hit | null = null;
+  private actorHits = new Map<string, ImageData>();
+  private over: { fn: (c: CanvasRenderingContext2D, ms: number) => void; t0: number } | null = null;
+  private behind: { fn: (c: CanvasRenderingContext2D, ms: number) => void; t0: number } | null = null;
+  private under: { fn: (c: CanvasRenderingContext2D, ms: number) => void; t0: number } | null = null;
+  private fade = 0;
+  private fadeTo = 0;
+  private last = 0;
+  private press: { id: number; x: number; y: number; cam: number; moved: boolean } | null = null;
+  private keys = new Set<string>();
+  private steps = 0;
+  talking: string | null = null;
+  paused = false;
+  onStep: () => void = () => {};
+  readonly still = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  private target: Pt | null = null;
-  private animTime = 0;
-  private highlight: { poly: Pt[]; until: number } | null = null;
-  private marker: { p: Pt; until: number } | null = null;
-  private lastFrame = 0;
-  private exitArmed = false;
-  /** A gated exit that refused: stay quiet until the player leaves it. */
-  private suppressedExit: RoomExit | null = null;
-  /** Live press: becomes a drag past DRAG_START_PX, else a tap on lift. */
-  private press: {
-    pointerId: number;
-    startX: number;
-    startY: number;
-    dragging: boolean;
-    /** Set when the room changed mid-drag: swallow the rest of the press. */
-    ended: boolean;
-  } | null = null;
-  /** Held arrow keys (desktop): steering, like drag but on a keyboard. */
-  private heldKeys = new Set<string>();
-  private dev: boolean;
-
-  /** Player sheet for the current outfit; null falls back to the
-   *  placeholder silhouette so a missing sheet never blanks the game. */
-  private playerSheet: SpriteSheet | null = null;
-  private npcs: SceneNpc[] = [];
-  /** Live talk animation: which NPC and when it started. */
-  private talk: { id: string; start: number } | null = null;
-  /** True on frames where the player actually moved (walk animation). */
-  private walking = false;
-
-  constructor(
-    container: HTMLElement,
-    state: GameState,
-    cb: SceneCallbacks,
-    dev = false,
-  ) {
-    this.state = state;
-    this.cb = cb;
-    this.dev = dev;
+  constructor(private host: HTMLElement, private cb: SceneCallbacks) {
     this.canvas = document.createElement("canvas");
-    this.canvas.width = INTERNAL_W;
-    this.canvas.height = INTERNAL_H;
-    const ctx = this.canvas.getContext("2d");
-    if (!ctx) throw new Error("no 2d context");
-    this.ctx = ctx;
-    this.ctx.imageSmoothingEnabled = false;
-    container.appendChild(this.canvas);
-
-    this.canvas.addEventListener("pointerdown", (e) => this.onPointerDown(e));
-    this.canvas.addEventListener("pointermove", (e) => this.onPointerMove(e));
-    this.canvas.addEventListener("pointerup", (e) => this.onPointerUp(e));
-    this.canvas.addEventListener("pointercancel", () => {
-      if (this.press?.dragging) this.target = null;
-      this.press = null;
-    });
-
-    this.lastFrame = performance.now();
+    this.canvas.setAttribute("aria-hidden", "true");
+    this.c = this.canvas.getContext("2d")!;
+    host.prepend(this.canvas);
+    this.canvas.addEventListener("pointerdown", (e) => this.down(e));
+    this.canvas.addEventListener("pointermove", (e) => this.move(e));
+    this.canvas.addEventListener("pointerup", (e) => this.up(e));
+    this.canvas.addEventListener("pointercancel", () => (this.press = null));
+    this.canvas.addEventListener("pointerleave", () => this.cb.hover(null));
+    new ResizeObserver(() => this.fit()).observe(host);
+    this.fit();
     requestAnimationFrame((t) => this.frame(t));
   }
 
-  setRoom(room: Room, bg: HTMLImageElement | null): void {
+  // ---- size ------------------------------------------------------------
+
+  private fit(): void {
+    const w = this.host.clientWidth || 640;
+    const h = this.host.clientHeight || 360;
+    const width = this.room?.width ?? 640;
+    // Wide screens see more of the street. Tall phones see less, but bigger.
+    this.vw = Math.max(330, Math.min(width, 780, (w / h) * H));
+    const k = Math.min(w / this.vw, h / H);
+    this.cssW = this.vw * k;
+    this.cssH = H * k;
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    this.canvas.style.width = this.cssW + "px";
+    this.canvas.style.height = this.cssH + "px";
+    this.canvas.width = Math.round(this.cssW * dpr);
+    this.canvas.height = Math.round(this.cssH * dpr);
+    const want = Math.max(1, Math.min(3, Math.ceil((this.cssH * dpr) / H * 2) / 2));
+    if (want !== this.scale) {
+      this.scale = want;
+      this.cache.clear();
+      if (this.room) void this.load();
+    }
+    this.cam = this.clampCam(this.mel.x - this.vw / 2);
+  }
+
+  private clampCam = (x: number) => Math.max(0, Math.min((this.room?.width ?? 640) - this.vw, x));
+
+  // ---- drawings --------------------------------------------------------
+
+  private get(key: string, make: () => Promise<HTMLCanvasElement>): HTMLCanvasElement | null {
+    let e = this.cache.get(key);
+    if (!e) {
+      const fresh: { v: HTMLCanvasElement | null; p: Promise<HTMLCanvasElement> } = { v: null, p: make() };
+      fresh.p.then((v) => (fresh.v = v)).catch((err) => console.error(key, err));
+      this.cache.set(key, (e = fresh));
+      // A room has a handful of states in play at once. Let old ones go.
+      const rooms = [...this.cache.keys()].filter((k) => k.startsWith("bg:"));
+      if (rooms.length > 5) this.cache.delete(rooms[0]!);
+    }
+    return e.v;
+  }
+
+  private viewKey = () => Object.keys(this.view).filter((k) => this.view[k]).join(",");
+  private whole = (): [number, number, number, number] => [0, 0, this.room!.width, H];
+  private bg() {
+    const r = this.room!, v = this.view;
+    return this.get(`bg:${r.id}:${this.viewKey()}`, () => raster(r.draw(v), this.whole(), this.scale));
+  }
+  private lightLayer() {
+    const r = this.room!, v = this.view;
+    return this.get(`li:${r.id}:${this.viewKey()}`, () => raster(r.light?.(v) ?? "", this.whole(), 1));
+  }
+  private foreLayer() {
+    const r = this.room!, v = this.view;
+    return this.get(`fo:${r.id}`, () => raster(r.fore?.(v) ?? "", this.whole(), Math.min(2, this.scale)));
+  }
+  private melFrame(name: string) {
+    const worn = this.mel.worn;
+    const { x, y, w, h, k } = MEL_BOX;
+    return this.get(`mel:${name}:${worn}`, () =>
+      raster(`<g transform="scale(${k})">${mel({ ...MEL_FRAMES[name], worn })}</g>`, [x, y, w, h], this.scale));
+  }
+  private actorFrame(a: Actor, name: string) {
+    return this.get(`ac:${this.room!.id}:${a.id}:${name}`, () => raster(a.frames[name] ?? "", a.box, this.scale));
+  }
+
+  /** Everything the room needs before it's shown. */
+  private async load(): Promise<void> {
+    const room = this.room!;
+    this.bg(); this.lightLayer(); this.foreLayer();
+    for (const f of Object.keys(MEL_FRAMES)) this.melFrame(f);
+    for (const a of room.actors ?? []) for (const f of Object.keys(a.frames)) this.actorFrame(a, f);
+    await Promise.all([...this.cache.values()].map((e) => e.p.catch(() => null)));
+    await this.buildHits();
+  }
+
+  async setRoom(room: Room, view: View, worn: boolean, at: { x: number; y: number; flip: boolean }): Promise<void> {
+    this.fadeTo = 1;
+    if (this.room && !this.still) await this.sleep(260);
+    this.arrive?.(false);
+    this.arrive = null;
     this.room = room;
-    this.bg = bg;
-    this.target = null;
-    this.highlight = null;
-    this.marker = null;
-    this.talk = null;
-    // Don't fire an exit until the player has actually walked somewhere,
-    // in case an arrive point sits inside an exit polygon — and if it
-    // does, hold THAT exit until the player has stepped clear of it once.
-    // Without this, the first movement input of any kind re-arms exits
-    // while the player is still standing in the polygon and bounces them
-    // straight back through the door they came from.
-    this.exitArmed = false;
-    this.suppressedExit = null;
-    for (const exit of room.exits) {
-      if (
-        exit.polygon.length >= 3 &&
-        pointInPolygon(this.state.player, exit.polygon)
-      ) {
-        this.suppressedExit = exit;
-        break;
+    this.view = view;
+    this.shown = { mel: {} };
+    this.over = this.under = this.behind = null;
+    this.offstage.clear();
+    Object.assign(this.mel, { ...at, tx: at.x, ty: at.y, pose: "", hidden: false, worn });
+    this.actorHits.clear();
+    this.fit();
+    this.cam = this.clampCam(at.x - this.vw / 2);
+    await this.load();
+    this.fadeTo = 0;
+  }
+
+  /** Things changed. Redraw, keeping the old picture until it's ready. */
+  setView(view: View, worn: boolean, gone: Set<string>): void {
+    this.gone = gone;
+    this.view = view;
+    this.mel.worn = worn;
+    if (!this.room) return;
+    this.bg(); this.lightLayer();
+    for (const f of Object.keys(MEL_FRAMES)) this.melFrame(f);
+    void this.buildHits().catch(() => {});
+  }
+
+  // ---- what did you tap? -------------------------------------------------
+
+  /** The drawing is the tap map: every named object in its own flat colour. */
+  private async buildHits(): Promise<void> {
+    const room = this.room!;
+    const doc = new DOMParser().parseFromString(`<svg xmlns="http://www.w3.org/2000/svg">${room.draw(this.view)}</svg>`, "image/svg+xml");
+    const ids: string[] = [];
+    let out = "";
+    for (const n of [...doc.documentElement.children]) {
+      if (n.tagName !== "g" || !n.id) continue;
+      ids.push(n.id.split("~")[0]!);
+      const i = ids.length;
+      const col = `rgb(${(i % 16) * 16 + 8},${(i >> 4) * 16 + 8},0)`;
+      for (const e of [n, ...n.querySelectorAll("*")]) {
+        if (e.getAttribute("fill") && e.getAttribute("fill") !== "none") e.setAttribute("fill", col);
+        if (e.getAttribute("stroke") && e.getAttribute("stroke") !== "none") e.setAttribute("stroke", col);
+        e.removeAttribute("opacity");
       }
+      out += new XMLSerializer().serializeToString(n);
     }
-    // A drag that carried Mel through a door ends at the threshold —
-    // otherwise the finger, still down near the reciprocal exit, would
-    // bounce straight back. Held arrows likewise: key auto-repeat
-    // re-engages them after a beat if the player keeps holding.
-    if (this.press?.dragging) this.press.ended = true;
-    this.heldKeys.clear();
-  }
-
-  /** Desktop arrows: hold to walk, release to stop. */
-  steerKey(key: string, down: boolean): void {
-    if (!down) {
-      this.heldKeys.delete(key);
-      return;
+    const c = await raster(out, this.whole(), 1, 'shape-rendering="crispEdges"');
+    if (room !== this.room) return;
+    this.hit = { ids, w: room.width, data: c.getContext("2d", { willReadFrequently: true })!.getImageData(0, 0, c.width, c.height).data };
+    for (const a of room.actors ?? []) {
+      const first = Object.keys(a.frames)[0]!;
+      if (this.actorHits.has(a.id)) continue;
+      const pic = await raster(a.frames[first]!, a.box, 1);
+      if (room !== this.room) return;
+      this.actorHits.set(a.id, pic.getContext("2d")!.getImageData(0, 0, pic.width, pic.height));
     }
-    this.heldKeys.add(key);
-    this.target = null; // keys override any pending walk order
-    this.exitArmed = true;
   }
 
-  setBackground(bg: HTMLImageElement | null): void {
-    this.bg = bg;
+  private at(x: number, y: number): string | null {
+    const h = this.hit;
+    if (!h || x < 0 || y < 0 || x >= h.w || y >= H) return null;
+    const i = (Math.floor(y) * h.w + Math.floor(x)) * 4;
+    if (h.data[i + 3]! < 200) return null;
+    const n = Math.floor(h.data[i]! / 16) + Math.floor(h.data[i + 1]! / 16) * 16;
+    return h.ids[n - 1] ?? null;
   }
 
-  /** Swap the player's sheet (outfit change / initial load). */
-  setPlayerSprite(sheet: SpriteSheet | null): void {
-    this.playerSheet = sheet;
-  }
-
-  /** Replace the room's standing NPCs (called on room change). */
-  setNpcs(npcs: SceneNpc[]): void {
-    this.npcs = npcs;
-    this.talk = null;
-  }
-
-  /** Run an NPC's talk cycle for a beat (talk/ask landed on them). */
-  npcTalk(id: string): void {
-    if (!this.npcs.some((n) => n.id === id)) return;
-    this.talk = { id, start: performance.now() };
-  }
-
-  /** Debug/test: id of the NPC currently mid-talk-cycle, if any. */
-  npcTalking(): string | null {
-    return this.talk && performance.now() - this.talk.start < TALK_MS
-      ? this.talk.id
-      : null;
-  }
-
-  /** Debug/test: NPC ids standing in the current room. */
-  npcIds(): string[] {
-    return this.npcs.map((n) => n.id);
-  }
-
-  /** Debug/test: where an NPC is right now, and whether it's underway. */
-  npcPose(id: string): { x: number; y: number; facing: Facing; moving: boolean } | null {
-    const npc = this.npcs.find((n) => n.id === id);
-    if (!npc) return null;
-    return {
-      x: Math.round(npc.x),
-      y: Math.round(npc.y),
-      facing: npc.patrol?.facing ?? "down",
-      moving: npc.patrol?.moving ?? false,
-    };
-  }
-
-  /** Map a pointer event to internal coordinates, accounting for the
-   *  object-fit:contain letterbox. Returns null on the black bars. */
-  private toInternal(e: PointerEvent): Pt | null {
-    const rect = this.canvas.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return null;
-    const scale = Math.min(rect.width / INTERNAL_W, rect.height / INTERNAL_H);
-    const offX = (rect.width - INTERNAL_W * scale) / 2;
-    const offY = (rect.height - INTERNAL_H * scale) / 2;
-    const x = (e.clientX - rect.left - offX) / scale;
-    const y = (e.clientY - rect.top - offY) / scale;
-    if (x < 0 || x >= INTERNAL_W || y < 0 || y >= INTERNAL_H) return null;
-    return { x, y };
-  }
-
-  private hotspotAt(p: Pt): Hotspot | null {
-    if (!this.room) return null;
-    for (const h of this.room.hotspots) {
-      if (h.polygon.length >= 3 && nearPolygon(p, h.polygon, HOTSPOT_PAD)) {
-        return h;
-      }
+  private actorAt(x: number, y: number): string | null {
+    const now = performance.now();
+    for (const a of [...(this.room?.actors ?? [])].reverse()) {
+      if (this.gone.has(a.id) || this.offstage.has(a.id)) continue;
+      const p = a.play(now, { talking: false, still: this.still, view: this.view });
+      const c = this.actorHits.get(a.id);
+      const u = Math.floor(x - p.x - a.box[0]), v = Math.floor(y - p.y - a.box[1]);
+      if (c && u >= 0 && v >= 0 && u < c.width && v < c.height && c.data[(v * c.width + u) * 4 + 3]! > 120) return a.id;
     }
     return null;
   }
 
-  private onPointerDown(e: PointerEvent): void {
-    e.preventDefault();
-    const p = this.toInternal(e);
-    if (!p || !this.room) return;
-
-    if (this.dev) {
-      // Polygon authoring: click coordinates land in the console.
-      console.log(`[dev] ${Math.round(p.x)},${Math.round(p.y)}`,
-        this.hotspotAt(p)?.id ?? "");
-    }
-
-    this.press = {
-      pointerId: e.pointerId,
-      startX: e.clientX,
-      startY: e.clientY,
-      dragging: false,
-      ended: false,
-    };
-    this.canvas.setPointerCapture(e.pointerId);
+  /** Generous: near enough counts. The floor only wins if nothing else is close. */
+  pick(x: number, y: number): string | null {
+    const m = this.mel;
+    if (!m.hidden && Math.abs(x - m.x) < 22 && y > m.y - 172 && y < m.y) return "mel";
+    const actor = this.actorAt(x, y);
+    if (actor) return actor;
+    const dull = new Set(["rug", "road", "sky"]);
+    const direct = this.at(x, y);
+    if (direct && !dull.has(direct)) return direct;
+    for (const r of [5, 10, 15])
+      for (let a = 0; a < 12; a++) {
+        const px = x + r * Math.cos((a * Math.PI) / 6), py = y + r * Math.sin((a * Math.PI) / 6);
+        const near = this.actorAt(px, py) ?? this.at(px, py);
+        if (near && !dull.has(near)) return near;
+      }
+    return direct;
   }
 
-  private onPointerMove(e: PointerEvent): void {
-    const p = this.toInternal(e);
-    if (this.dev && this.cb.onDevPointer) {
-      const hs = p ? this.hotspotAt(p) : null;
-      this.cb.onDevPointer(
-        p ? `${Math.round(p.x)},${Math.round(p.y)}${hs ? " " + hs.id : ""}` : "",
-      );
+  /** The middle of a thing, in world units. */
+  spot(id: string): { x: number; y: number } | null {
+    if (id === "mel") return { x: this.mel.x, y: this.mel.y - 90 };
+    const a = this.room?.actors?.find((q) => q.id === id);
+    if (a) {
+      const p = a.play(performance.now(), { talking: false, still: true, view: this.view });
+      return { x: p.x + a.box[0] + a.box[2] / 2, y: p.y + a.box[1] + a.box[3] / 2 };
     }
+    const h = this.hit;
+    if (!h) return null;
+    let sx = 0, sy = 0, n = 0;
+    for (let y = 2; y < H; y += 4) for (let x = 2; x < h.w; x += 4) if (this.at(x, y) === id) [sx, sy, n] = [sx + x, sy + y, n + 1];
+    return n ? { x: sx / n, y: sy / n } : null;
+  }
 
-    const press = this.press;
-    if (press && press.pointerId === e.pointerId && !press.ended) {
-      if (
-        !press.dragging &&
-        Math.hypot(e.clientX - press.startX, e.clientY - press.startY) >
-          DRAG_START_PX
-      ) {
-        press.dragging = true;
+  /** For tests: how much of each thing can actually be tapped. */
+  areas(): Record<string, number> {
+    const out: Record<string, number> = {};
+    const h = this.hit;
+    if (!h) return out;
+    for (let y = 2; y < H; y += 4) for (let x = 2; x < h.w; x += 4) {
+      const id = this.actorAt(x, y) ?? this.at(x, y);
+      if (id) out[id] = (out[id] ?? 0) + 16;
+    }
+    return out;
+  }
+
+  /** Any tappable point on a thing, in page pixels. */
+  pointOn(id: string): { x: number; y: number; wx: number } | null {
+    let best: { x: number; y: number; n: number } | null = null;
+    const on = (x: number, y: number) => (this.actorAt(x, y) ?? this.at(x, y)) === id;
+    for (let y = 3; y < H; y += 3) for (let x = 3; x < (this.room?.width ?? 0); x += 3) {
+      if ((id !== "mel" && !on(x, y)) || this.pick(x, y) !== id) continue;
+      // Aim for the middle, like a person would.
+      let n = 0;
+      for (const r of [4, 9, 16]) for (const [dx, dy] of [[-r, 0], [r, 0], [0, -r], [0, r]] as const) if (on(x + dx, y + dy)) n++;
+      if (!best || n > best.n) best = { x, y, n };
+      if (n === 12) break;
+    }
+    if (!best) return null;
+    const r = this.canvas.getBoundingClientRect();
+    const k = r.height / H;
+    return { x: r.left + (best.x - this.cam) * k, y: r.top + best.y * k, wx: best.x };
+  }
+
+  private world(e: PointerEvent): { x: number; y: number } {
+    const r = this.canvas.getBoundingClientRect();
+    const k = r.height / H;
+    return { x: (e.clientX - r.left) / k + this.cam, y: (e.clientY - r.top) / k };
+  }
+
+  private down(e: PointerEvent): void {
+    if (!e.isPrimary || e.button !== 0) return;
+    this.press = { id: e.pointerId, x: e.clientX, y: e.clientY, cam: this.cam, moved: false };
+  }
+
+  private move(e: PointerEvent): void {
+    const p = this.press;
+    if (p && p.id === e.pointerId) {
+      const dx = e.clientX - p.x;
+      if (Math.abs(dx) > 9) {
+        if (!p.moved) this.canvas.setPointerCapture(e.pointerId);
+        p.moved = true;
       }
-      // Drag-to-walk: Mel continuously heads for the finger, projected
-      // into the walkable polygon. No marker — the finger is the marker.
-      if (press.dragging && this.room && this.room.walkable.length >= 3) {
-        this.target = clampIntoPolygon(
-          this.toInternalClamped(e),
-          this.room.walkable,
-        );
-        this.exitArmed = true;
+      if (p.moved) {
+        this.cam = this.clampCam(p.cam - dx / (this.cssH / H));
+        this.panTo = this.cam;
       }
       return;
     }
-
-    if (e.pointerType !== "mouse") return;
-    this.canvas.style.cursor = p && this.hotspotAt(p) ? "pointer" : "default";
+    if (e.pointerType === "mouse" && !this.paused) {
+      const w = this.world(e);
+      const id = this.pick(w.x, w.y);
+      this.canvas.style.cursor = id && id !== "mel" ? "pointer" : "default";
+      this.cb.hover(id);
+    }
   }
 
-  private onPointerUp(e: PointerEvent): void {
-    const press = this.press;
-    if (!press || press.pointerId !== e.pointerId) return;
+  private up(e: PointerEvent): void {
+    const p = this.press;
     this.press = null;
-    if (press.dragging || press.ended) {
-      // Steering stops when the finger lifts. Taps are the fire-and-forget
-      // "go there" gesture; a drag moves Mel only while held — otherwise a
-      // 15px nudge commits him to a cross-room march.
-      this.target = null;
-      return;
-    }
-
-    // A clean tap. Floor priority: a tap inside the walkable polygon
-    // always walks — dense generous hotspots otherwise out-compete
-    // walking on touch screens. Hotspots only contest off-floor taps.
-    const p = this.toInternal(e);
-    if (!p || !this.room) return;
-    const onFloor =
-      this.room.walkable.length >= 3 && pointInPolygon(p, this.room.walkable);
-    const hotspot = onFloor ? null : this.hotspotAt(p);
-    if (hotspot) {
-      this.highlight = {
-        poly: hotspot.polygon,
-        until: performance.now() + HIGHLIGHT_MS,
-      };
-      this.cb.onHotspotTap(hotspot);
-      return;
-    }
-
-    if (this.room.walkable.length >= 3) {
-      const dest = clampIntoPolygon(p, this.room.walkable);
-      this.target = dest;
-      this.exitArmed = true;
-      this.marker = { p: dest, until: performance.now() + MARKER_MS };
-    }
+    if (!p || p.moved) return;
+    const w = this.world(e);
+    this.cb.tap(w.x, w.y, this.pick(w.x, w.y));
   }
 
-  /** Like toInternal, but clamps into the picture instead of bailing on
-   *  the letterbox — a dragging finger may wander off the art. */
-  private toInternalClamped(e: PointerEvent): Pt {
-    const rect = this.canvas.getBoundingClientRect();
-    const scale =
-      Math.min(rect.width / INTERNAL_W, rect.height / INTERNAL_H) || 1;
-    const offX = (rect.width - INTERNAL_W * scale) / 2;
-    const offY = (rect.height - INTERNAL_H * scale) / 2;
-    const x = (e.clientX - rect.left - offX) / scale;
-    const y = (e.clientY - rect.top - offY) / scale;
+  // ---- Mel ---------------------------------------------------------------
+
+  get where() {
+    return { x: this.mel.x, y: this.mel.y, flip: this.mel.flip };
+  }
+
+  /** Resolves true on arrival, false if something else came up. */
+  walkTo(x: number, y?: number): Promise<boolean> {
+    const f = this.room!.floor;
+    const m = this.mel;
+    this.arrive?.(false);
+    m.tx = Math.max(f.x0, Math.min(f.x1, x));
+    m.ty = Math.max(f.y0, Math.min(f.y1, y ?? m.y));
+    const far = Math.abs(m.tx - m.x);
+    // Long walks are brisk. Nobody came here to watch him commute.
+    m.speed = this.still ? 99 : Math.max(0.21, far / 1500);
+    m.pose = "";
+    this.panTo = null;
+    if (far < 6) {
+      this.arrive = null;
+      return Promise.resolve(true);
+    }
+    return new Promise((ok) => (this.arrive = ok));
+  }
+
+  face(x: number): void {
+    if (Math.abs(x - this.mel.x) > 12) this.mel.flip = x < this.mel.x;
+  }
+
+  stop(): void {
+    this.mel.tx = this.mel.x;
+    this.mel.ty = this.mel.y;
+  }
+
+  pose(name: string, ms = 450): void {
+    this.mel.pose = name;
+    this.mel.until = performance.now() + ms;
+  }
+
+  /** Bring a thing into view if it's off to the side. */
+  lookToward(x: number): void {
+    if (x < this.cam + 60 || x > this.cam + this.vw - 60) this.panTo = this.clampCam(x - this.vw / 2);
+  }
+
+  key(k: string, down: boolean): void {
+    if (down) this.keys.add(k);
+    else this.keys.delete(k);
+  }
+
+  // ---- cutscenes ---------------------------------------------------------
+
+  sleep = (ms: number) => new Promise<void>((ok) => setTimeout(ok, ms));
+
+  stage(extra: Pick<Stage, "sfx" | "say">): Stage {
     return {
-      x: Math.max(0, Math.min(INTERNAL_W - 1, x)),
-      y: Math.max(0, Math.min(INTERNAL_H - 1, y)),
+      ...extra,
+      over: (fn) => (this.over = fn && { fn, t0: performance.now() }),
+      behind: (fn) => (this.behind = fn && { fn, t0: performance.now() }),
+      under: (fn) => (this.under = fn && { fn, t0: performance.now() }),
+      hideMel: (h) => (this.mel.hidden = h),
+      hide: (id, h) => void (h ? this.offstage.add(id) : this.offstage.delete(id)),
+      pose: (n, ms) => this.pose(n, ms),
+      melAt: () => ({ x: this.mel.x, y: this.mel.y }),
+      moveMel: (x, y) => Object.assign(this.mel, { x, y, tx: x, ty: y }),
+      wait: this.sleep,
+      art: (svg, box) => raster(svg, box, this.scale),
+      pan: (x, ms) => new Promise((ok) => (this.panning = { from: this.cam, to: this.clampCam(x - this.vw / 2), t0: performance.now(), ms, ok })),
     };
   }
+
+  // ---- every frame -------------------------------------------------------
 
   private frame(now: number): void {
-    const dt = Math.min(0.05, (now - this.lastFrame) / 1000);
-    this.lastFrame = now;
-    this.update(dt);
-    this.render(now);
     requestAnimationFrame((t) => this.frame(t));
-  }
-
-  /** Walk one patrolling NPC along its authored waypoints. The engine
-   *  interpolates and derives facing; the route, gait and dwell are data.
-   *  Patrols ignore the walkable polygon — the author drew the path, and
-   *  a robot on a floor line has its own idea of where the floor is. */
-  private stepPatrol(npc: SceneNpc, dt: number): void {
-    const p = npc.patrol;
-    if (!p) return;
-    p.moving = false;
-    if (p.wait > 0) {
-      p.wait = Math.max(0, p.wait - dt);
-      return;
-    }
-    const n = p.path.length;
-    const from = p.path[p.leg];
-    if (!from) return;
-    let nextIdx: number;
-    if (p.loop === "cycle") {
-      nextIdx = (p.leg + 1) % n;
-    } else {
-      nextIdx = p.leg + p.dir;
-      if (nextIdx < 0 || nextIdx >= n) {
-        p.dir = p.dir === 1 ? -1 : 1;
-        nextIdx = p.leg + p.dir;
-      }
-    }
-    const to = p.path[nextIdx];
-    if (!to) return;
-    const dx = to.x - from.x;
-    const dy = to.y - from.y;
-    const len = Math.hypot(dx, dy);
-    if (len < 0.001) {
-      p.leg = nextIdx; // degenerate leg: step over it
-      p.t = 0;
-      return;
-    }
-    p.t += (p.speed * dt) / len;
-    if (p.t >= 1) {
-      npc.x = to.x;
-      npc.y = to.y;
-      p.leg = nextIdx;
-      p.t = 0;
-      p.wait = p.pauseMs / 1000;
-    } else {
-      npc.x = from.x + dx * p.t;
-      npc.y = from.y + dy * p.t;
-      p.moving = true;
-      p.animTime += dt;
-    }
-    p.facing =
-      Math.abs(dx) >= Math.abs(dy)
-        ? dx < 0
-          ? "left"
-          : "right"
-        : dy < 0
-          ? "up"
-          : "down";
-  }
-
-  private update(dt: number): void {
-    this.walking = false;
-    for (const npc of this.npcs) if (npc.patrol) this.stepPatrol(npc, dt);
+    const dt = Math.min(50, now - this.last);
+    this.last = now;
     if (!this.room) return;
-
-    // Keyboard steering runs instead of (never alongside) target walking.
-    if (this.heldKeys.size > 0) {
-      const kx =
-        (this.heldKeys.has("ArrowRight") ? 1 : 0) -
-        (this.heldKeys.has("ArrowLeft") ? 1 : 0);
-      const ky =
-        (this.heldKeys.has("ArrowDown") ? 1 : 0) -
-        (this.heldKeys.has("ArrowUp") ? 1 : 0);
-      if (kx !== 0 || ky !== 0) {
-        const len = Math.hypot(kx, ky);
-        const player = this.state.player;
-        const dx = (kx / len) * WALK_SPEED * dt;
-        const dy = (ky / len) * WALK_SPEED * dt;
-        const next = { x: player.x + dx, y: player.y + dy };
-        if (pointInPolygon(next, this.room.walkable)) {
-          player.x = next.x;
-          player.y = next.y;
-          this.walking = true;
-        } else if (pointInPolygon({ x: next.x, y: player.y }, this.room.walkable)) {
-          player.x = next.x;
-          this.walking = true;
-        } else if (pointInPolygon({ x: player.x, y: next.y }, this.room.walkable)) {
-          player.y = next.y;
-          this.walking = true;
-        }
-        if (Math.abs(dx) >= Math.abs(dy)) {
-          player.facing = dx < 0 ? "left" : "right";
-        } else {
-          player.facing = dy < 0 ? "up" : "down";
-        }
-        this.animTime += dt;
-      }
-      this.checkExits();
-      return;
-    }
-
-    if (!this.target) {
-      this.checkExits();
-      return;
-    }
-    const player = this.state.player;
-    const d = dist(player, this.target);
-    const step = WALK_SPEED * dt;
-
-    if (d <= step) {
-      // Never snap onto a target that isn't strictly inside — a clamped
-      // target can sit on the boundary at a concave notch.
-      if (pointInPolygon(this.target, this.room.walkable)) {
-        player.x = this.target.x;
-        player.y = this.target.y;
-      }
-      this.target = null;
-    } else {
-      const dx = ((this.target.x - player.x) / d) * step;
-      const dy = ((this.target.y - player.y) / d) * step;
-      const next = { x: player.x + dx, y: player.y + dy };
-      if (pointInPolygon(next, this.room.walkable)) {
-        player.x = next.x;
-        player.y = next.y;
-        this.walking = true;
-      } else if (pointInPolygon({ x: next.x, y: player.y }, this.room.walkable)) {
-        player.x = next.x; // slide along x
-        this.walking = true;
-      } else if (pointInPolygon({ x: player.x, y: next.y }, this.room.walkable)) {
-        player.y = next.y; // slide along y
-        this.walking = true;
-      } else {
-        this.target = null; // wedged; stop rather than escape the polygon
-      }
-      if (Math.abs(dx) >= Math.abs(dy)) {
-        player.facing = dx < 0 ? "left" : "right";
-      } else {
-        player.facing = dy < 0 ? "up" : "down";
-      }
-      this.animTime += dt;
-    }
-
-    this.checkExits();
+    this.update(now, dt);
+    this.render(now);
   }
 
-  private checkExits(): void {
-    if (!this.room || !this.exitArmed) return;
-    const player = this.state.player;
-    if (
-      this.suppressedExit &&
-      !pointInPolygon(player, this.suppressedExit.polygon)
-    ) {
-      this.suppressedExit = null; // stepped clear; the gate may speak again
+  private update(now: number, dt: number): void {
+    const m = this.mel;
+    const f = this.room!.floor;
+    const steer = (this.keys.has("ArrowRight") ? 1 : 0) - (this.keys.has("ArrowLeft") ? 1 : 0);
+    const rise = (this.keys.has("ArrowDown") ? 1 : 0) - (this.keys.has("ArrowUp") ? 1 : 0);
+    if ((steer || rise) && !this.paused) {
+      this.arrive?.(false);
+      this.arrive = null;
+      m.speed = 0.21;
+      m.tx = Math.max(f.x0, Math.min(f.x1, m.x + steer * 14));
+      m.ty = Math.max(f.y0, Math.min(f.y1, m.y + rise * 5));
+      m.pose = "";
+      this.panTo = null;
     }
-    for (const exit of this.room.exits) {
-      if (exit === this.suppressedExit) continue;
-      if (exit.polygon.length >= 3 && pointInPolygon(player, exit.polygon)) {
-        this.target = null;
-        this.exitArmed = false;
-        if (!this.cb.onExit(exit)) {
-          // Gate held: stop at the threshold, and don't re-run the
-          // blocked snark every frame the player lingers inside.
-          this.suppressedExit = exit;
-          this.exitArmed = true;
-        }
-        return;
+    const dx = m.tx - m.x, dy = m.ty - m.y, d = Math.hypot(dx, dy);
+    if (d > 1) {
+      const go = Math.min(d, m.speed * dt);
+      if (Math.abs(dx) > 3) m.flip = dx < 0;
+      m.x += (dx / d) * go;
+      m.y += (dy / d) * go;
+      const beat = Math.floor(now / 300);
+      if (beat !== this.steps) {
+        this.steps = beat;
+        this.onStep();
       }
+    } else if (this.arrive) {
+      const ok = this.arrive;
+      this.arrive = null;
+      ok(true);
     }
+    if (this.panning) {
+      const p = this.panning, k = Math.min(1, (now - p.t0) / p.ms), e = k * k * (3 - 2 * k);
+      this.cam = p.from + (p.to - p.from) * e;
+      if (k >= 1) {
+        this.panning = null;
+        this.panTo = this.cam;
+        p.ok();
+      }
+    } else if (!this.press?.moved) {
+      const want = this.panTo ?? this.clampCam(m.x - this.vw / 2);
+      this.cam += (want - this.cam) * (this.still ? 1 : 1 - Math.exp(-dt / 180));
+    }
+    this.fade += (this.fadeTo - this.fade) * (this.still ? 1 : 1 - Math.exp(-dt / 70));
   }
 
   private render(now: number): void {
-    const ctx = this.ctx;
-    ctx.fillStyle = C_LETTERBOX;
-    ctx.fillRect(0, 0, INTERNAL_W, INTERNAL_H);
-
-    if (this.bg && this.bg.complete && this.bg.naturalWidth > 0) {
-      ctx.drawImage(this.bg, 0, 0, INTERNAL_W, INTERNAL_H);
-    }
-
-    if (this.marker && now < this.marker.until) {
-      const a = (this.marker.until - now) / MARKER_MS;
-      ctx.strokeStyle = C_MARKER;
-      ctx.globalAlpha = a;
-      const { x, y } = this.marker.p;
-      ctx.beginPath();
-      ctx.moveTo(x - 3, y);
-      ctx.lineTo(x + 3, y);
-      ctx.moveTo(x, y - 3);
-      ctx.lineTo(x, y + 3);
-      ctx.stroke();
-      ctx.globalAlpha = 1;
-    } else if (this.marker) {
-      this.marker = null;
-    }
-
-    this.drawSprites(now);
-
-    if (this.dev && this.room) {
-      this.strokePoly(this.room.walkable, C_DEV_WALKABLE);
-      for (const h of this.room.hotspots) this.strokePoly(h.polygon, C_DEV_HOTSPOT);
-      for (const x of this.room.exits) this.strokePoly(x.polygon, C_DEV_EXIT);
-    }
-
-    if (this.highlight && now < this.highlight.until) {
-      ctx.strokeStyle = C_HIGHLIGHT;
-      ctx.setLineDash([3, 2]);
-      ctx.beginPath();
-      const poly = this.highlight.poly;
-      for (let i = 0; i < poly.length; i++) {
-        const p = poly[i]!;
-        if (i === 0) ctx.moveTo(p.x, p.y);
-        else ctx.lineTo(p.x, p.y);
-      }
-      ctx.closePath();
-      ctx.stroke();
-      ctx.setLineDash([]);
-    } else if (this.highlight) {
-      this.highlight = null;
-    }
-  }
-
-  private strokePoly(poly: Pt[], color: string): void {
-    if (poly.length < 3) return;
-    const ctx = this.ctx;
-    ctx.beginPath();
-    for (let i = 0; i < poly.length; i++) {
-      const p = poly[i]!;
-      if (i === 0) ctx.moveTo(p.x, p.y);
-      else ctx.lineTo(p.x, p.y);
-    }
-    ctx.closePath();
-    ctx.globalAlpha = 0.12;
-    ctx.fillStyle = color;
-    ctx.fill();
-    ctx.globalAlpha = 0.9;
-    ctx.strokeStyle = color;
-    ctx.stroke();
-    ctx.globalAlpha = 1;
-  }
-
-  /** Painter's algorithm over everything that stands on the floor:
-   *  NPCs + player, sorted by anchor y (feet), lowest drawn last. */
-  private drawSprites(now: number): void {
-    const drawables: { y: number; draw: () => void }[] = [];
-
-    for (const npc of this.npcs) {
-      drawables.push({ y: npc.y, draw: () => this.drawNpc(npc, now) });
-    }
-    const player = this.state.player;
-    drawables.push({ y: player.y, draw: () => this.drawPlayerSprite() });
-
-    drawables.sort((a, b) => a.y - b.y);
-    for (const d of drawables) d.draw();
-  }
-
-  private drawNpc(npc: SceneNpc, now: number): void {
-    const s = npc.sheet;
-    if (!sheetReady(s)) return; // static scenery gap beats a broken image
-    const cols = Math.max(1, Math.floor(s.img.naturalWidth / s.frameW));
-    const rows = Math.max(1, Math.floor(s.img.naturalHeight / s.frameH));
-    let col = 0;
-    let row = 0;
-    if (rows >= 4) {
-      // A walker sheet (the same contract Mel uses): direction rows, walk
-      // columns. No talk cycle — those columns are the gait, and a machine
-      // on a route has nothing to gesture with anyway.
-      const p = npc.patrol;
-      row = FACING_ROW[p?.facing ?? "down"];
-      if (p?.moving && cols > 1) {
-        col = 1 + (Math.floor(p.animTime * s.walkFps) % (cols - 1));
-      }
-    } else {
-      const talk = this.talk;
-      if (talk && talk.id === npc.id && cols > 1) {
-        const t = now - talk.start;
-        if (t < TALK_MS) {
-          col = 1 + (Math.floor((t / 1000) * s.talkFps) % (cols - 1));
-        } else {
-          this.talk = null;
-        }
-      }
-    }
-    this.ctx.drawImage(
-      s.img,
-      col * s.frameW, row * s.frameH, s.frameW, s.frameH,
-      Math.round(npc.x - s.anchorX), Math.round(npc.y - s.anchorY),
-      s.frameW, s.frameH,
-    );
-  }
-
-  private drawPlayerSprite(): void {
-    const s = this.playerSheet;
-    const { x, y, facing } = this.state.player;
-    if (!s || !sheetReady(s)) {
-      this.drawPlayerPlaceholder();
+    const c = this.c, room = this.room!;
+    const k = this.canvas.height / H;
+    const bg = this.bg() ?? this.shown.bg, li = this.lightLayer() ?? this.shown.light, fo = this.foreLayer() ?? this.shown.fore;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    if (!bg) {
+      c.fillStyle = "#0c0618";
+      c.fillRect(0, 0, this.canvas.width, this.canvas.height);
       return;
     }
-    const cols = Math.max(1, Math.floor(s.img.naturalWidth / s.frameW));
-    const rows = Math.max(1, Math.floor(s.img.naturalHeight / s.frameH));
-    const row = rows >= 4 ? FACING_ROW[facing] : 0;
-    const col =
-      this.walking && cols > 1
-        ? 1 + (Math.floor(this.animTime * s.walkFps) % (cols - 1))
-        : 0;
-    this.ctx.drawImage(
-      s.img,
-      col * s.frameW, row * s.frameH, s.frameW, s.frameH,
-      Math.round(x - s.anchorX), Math.round(y - s.anchorY),
-      s.frameW, s.frameH,
-    );
+    this.shown.bg = bg;
+    if (li) this.shown.light = li;
+    if (fo) this.shown.fore = fo;
+    const cam = Math.round(this.cam * k) / k;
+    c.setTransform(k, 0, 0, k, -cam * k, 0);
+    c.globalCompositeOperation = "source-over";
+    c.imageSmoothingQuality = "high";
+    c.drawImage(bg, 0, 0, room.width, H);
+    const t = this.still ? 0 : now;
+    c.save();
+    room.fx?.(c, t, this.view);
+    c.restore();
+    if (this.behind) this.behind.fn(c, Math.max(0, now - this.behind.t0));
+    for (const a of room.actors ?? []) {
+      if (this.gone.has(a.id) || this.offstage.has(a.id)) continue;
+      const p = a.play(now, { talking: this.talking === a.id, still: this.still, view: this.view });
+      const img = this.actorFrame(a, p.frame);
+      if (img) c.drawImage(img, p.x + a.box[0], p.y + a.box[1], a.box[2], a.box[3]);
+    }
+    if (this.under) this.under.fn(c, Math.max(0, now - this.under.t0));
+    if (!this.mel.hidden) this.drawMel(now);
+    if (li) {
+      c.globalCompositeOperation = "screen";
+      c.drawImage(li, 0, 0, room.width, H);
+      c.globalCompositeOperation = "source-over";
+    }
+    if (this.over) this.over.fn(c, Math.max(0, now - this.over.t0));
+    if (fo) c.drawImage(fo, 0, 0, room.width, H);
+    if (this.fade > 0.01) {
+      c.fillStyle = `rgba(12,6,24,${this.fade})`;
+      c.fillRect(0, 0, room.width, H);
+    }
   }
 
-  /** Pre-M3.5 Mel: a hand-stacked silhouette, feet at (x, y). Kept as
-   *  the fallback so a missing sheet degrades to the old look, not to
-   *  an invisible protagonist. */
-  private drawPlayerPlaceholder(): void {
-    const ctx = this.ctx;
-    const { x, y, facing } = this.state.player;
-    const px = Math.round(x);
-    const py = Math.round(y);
-    const stride = this.walking && Math.floor(this.animTime * 6) % 2 === 0 ? 1 : 0;
-
-    ctx.fillStyle = C_SHADOW;
-    ctx.fillRect(px - 7, py - 1, 14, 2);
-
-    ctx.fillStyle = C_LEGS;
-    ctx.fillRect(px - 5, py - 14 - stride, 4, 14 + stride);
-    ctx.fillRect(px + 1, py - 14 + stride, 4, 14 - stride);
-
-    ctx.fillStyle = C_TORSO;
-    ctx.fillRect(px - 7, py - 34, 14, 20);
-
-    const lean = facing === "left" ? -1 : facing === "right" ? 1 : 0;
-    ctx.fillStyle = C_HEAD;
-    ctx.fillRect(px - 4 + lean, py - 42, 8, 8);
-    ctx.fillStyle = C_HAIR;
-    ctx.fillRect(px - 4 + lean, py - 43, 8, 3);
+  private drawMel(now: number): void {
+    const m = this.mel, c = this.c;
+    const walking = Math.hypot(m.tx - m.x, m.ty - m.y) > 2 && !this.still;
+    const blink = !this.still && now % 4300 > 4160;
+    const name = walking ? "walk" + (Math.floor(now / 72) % 8) : m.pose && now < m.until ? m.pose : blink ? "blink" : "idle";
+    const key = `${m.worn}`;
+    const img = this.melFrame(name) ?? this.shown.mel[key] ?? Object.values(this.shown.mel)[0];
+    if (!img) return;
+    this.shown.mel[key] = img;
+    c.save();
+    c.translate(m.x, m.y);
+    if (m.flip) c.scale(-1, 1);
+    c.drawImage(img, MEL_BOX.x, MEL_BOX.y, MEL_BOX.w, MEL_BOX.h);
+    c.restore();
   }
 }

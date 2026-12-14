@@ -1,203 +1,168 @@
-// Schema types — the TypeScript mirror of data/schema.md.
-// The engine interprets these; it never contains room-specific logic.
+// The content contract. A room is ONE file in src/rooms: its drawing, its
+// things, what they say, and what they change. The engine reads these and
+// knows nothing about any particular room. See docs/ROOMS.md.
 
-export interface Pt {
-  x: number;
-  y: number;
+/** "flag", "!flag", "has:item", "!has:item", "died:road". An array means
+ *  all of them. */
+export type Cond = string | Cond[] | { any: Cond[] };
+
+/** One beat of a script. */
+export type Step =
+  /** The narrator says a page. */
+  | string
+  /** Somebody else says a page: ["merle", "Morning."] */
+  | [who: string, line: string]
+  | { set: string }
+  | { clear: string }
+  | { give: string }
+  | { lose: string }
+  /** Award a ticket, once ever. */
+  | { ticket: string }
+  | { die: string }
+  | { go: string; x?: number; flip?: boolean }
+  | { sfx: string }
+  | { doc: Doc }
+  /** The player picks one. */
+  | { ask: Choice[] }
+  /** Decide now, with everything that's changed so far. */
+  | { check: Entry[] }
+  | { walk: number }
+  | { pose: string; ms?: number }
+  | { wait: number }
+  /** A cutscene the room defines in `scenes`. */
+  | { scene: string }
+  | { end: true };
+
+export interface Choice {
+  say: string;
+  if?: Cond;
+  do: Step[];
 }
 
-export type Facing = "left" | "right" | "up" | "down";
+/** What happens. First entry whose `if` passes wins. */
+export type Entry =
+  | string
+  | { if?: Cond; say: string }
+  | { if?: Cond; do: Step[] }
+  /** First time the first, next time the next, then stay on the last. */
+  | { if?: Cond; seq: (string | Step[])[] }
+  /** Round and round. */
+  | { if?: Cond; loop: (string | Step[])[] };
+export type Response = string | Entry[];
 
-export interface GameConfig {
-  title: string;
-  titleScreen?: string;
-  startRoom: string;
-  maxScore: number;
-  /** Outfit map: first entry whose `if` passes names the player's sprite.
-   *  The engine never knows a flag name — dressing up is pure data. */
-  player?: { sprite: OutfitEntry[] };
-}
+export type Verb = "look" | "use" | "talk" | "lick";
 
-export interface OutfitEntry {
-  if?: Condition;
-  use: string;
-}
-
-/** One sheet in data/sprites.json. Walker sheets are 4 rows in fixed
- *  order down/left/right/up; single-row sheets are static NPCs. Col 0 is
- *  idle; remaining cols are the walk or talk cycle. `anchor` is the frame
- *  pixel that lands on the sprite's world (x, y) — feet, usually. */
-export interface SpriteDef {
-  sheet: string;
-  frameW: number;
-  frameH: number;
-  anchor: [number, number];
-  walkFps?: number;
-  talkFps?: number;
-}
-
-export interface SpritesFile {
-  note?: string;
-  sprites: Record<string, SpriteDef>;
-}
-
-/** A hotspot's standing sprite: which sheet, and where the anchor goes.
- *  With `path` it patrols instead of standing — the engine interpolates
- *  the anchor along the waypoints and derives facing from the direction
- *  of travel. Pure data: a moving NPC is authored, never coded. */
-export interface HotspotSpriteRef {
-  use: string;
-  at: Pt;
-  /** Patrol waypoints in world space (320x180). Two or more to move. */
-  path?: Pt[];
-  /** Travel speed in px/sec (default 24). */
-  speed?: number;
-  /** End-of-path behavior: reverse (default) or return to waypoint 0. */
-  loop?: "pingpong" | "cycle";
-  /** Dwell at each waypoint before moving on, ms (default 0). */
-  pauseMs?: number;
-}
-
-export interface VerbDef {
-  synonyms: string[];
-  needsObject: boolean;
-  default: string;
-}
-
-export interface VerbsFile {
-  verbs: Record<string, VerbDef>;
-  unknownVerb: string;
-  didYouMean: string;
-  needsObjectPrompt: string;
-  unknownObject: string;
-  /** "{name} has no opinions on {topic}" — talk-about miss fallback. */
-  unknownTopic?: string;
-  /** Object words that turn LOOK into a room survey ("around", "room"). */
-  lookAroundWords?: string[];
-}
-
-export interface ItemDef {
+/** Something you can point at. Its key matches a <g id> in the drawing,
+ *  or an actor's id. */
+export interface Thing {
   name: string;
-  synonyms?: string[];
-  look: string;
-  /** Optional per-verb responses, same shape as hotspot responses, so
-   *  carried items can react ("use pants" = wearing them). `look` remains
-   *  the fallback when no "look" list is authored. */
-  responses?: Record<string, ResponseEntry[]>;
-  /** The item also answers to its nouns (without being carried) while
-   *  this passes — worn things stay addressable after removeItem. */
-  presentIf?: Condition;
+  /** Other words the typed parser accepts. */
+  also?: string[];
+  /** Only here while this passes. */
+  if?: Cond;
+  /** Where Mel stands to touch it (x). Defaults to near where you tapped. */
+  stand?: number;
+  /** Label for the hand button. Default "Use". */
+  hand?: string;
+  person?: boolean;
+  look: Response;
+  use?: Response;
+  talk?: Response;
+  lick?: Response;
+  /** Using an item on it. "*" catches the rest. */
+  with?: Record<string, Response>;
+  /** Conversation choices, offered after `talk`. */
+  topics?: Choice[];
 }
 
-export type ItemsFile = Record<string, ItemDef>;
-
-export interface DeathDef {
-  id: string;
-  title?: string;
-  text?: string;
-}
-
-export interface DeathsFile {
-  note?: string;
-  deaths: DeathDef[];
-}
-
-/** data/hints.json: the narrator's triage queue. First entry whose `if`
- *  passes is the current hint — author from the earliest gate to the
- *  latest, each conditioned on that step being incomplete. */
-export interface HintsFile {
-  note?: string;
-  hints: Array<{ if?: Condition; text: string }>;
-}
-
-export type Condition =
-  | { flag: string }
-  | { flagNot: string }
-  | { hasItem: string }
-  | { instrument: string }
-  | { anyInstrument: boolean }
-  | { all: Condition[] }
-  | { any: Condition[] };
-
-/** A paper close-up (the death-screen pattern, generalized): a
- *  focus-trapped, dismissible DOM overlay. CSS renders the paper; the
- *  text stays real DOM text — never canvas. */
-export interface DocumentSpec {
-  /** Paper skin, rendered by CSS: "newsprint" | "clipping" | "postit" | "flyer". */
-  style: string;
-  title?: string;
-  /** Body text. A plain string splits into paragraphs on "\n". An array
-   *  mixes plain paragraphs with annotated lines — marks ON the paper
-   *  (marker scrawl, rubber stamp, handwriting, fine print) rendered as
-   *  marks, never described as stage directions. */
-  body: string | Array<string | { text: string; style?: string }>;
-  /** Optional image under assets/documents/ — typically a treated crop
-   *  of existing background art (free continuity). */
-  image?: string;
-  caption?: string;
-}
-
-export type Action =
-  | { narrate: string }
-  | { setFlag: string }
-  | { clearFlag: string }
-  | { addItem: string }
-  | { removeItem: string }
-  | { score: { id: string; points: number } }
-  | { death: { id: string; text?: string; title?: string } }
-  | { document: DocumentSpec }
-  | { goto: string; arrive?: { x: number; y: number; facing: Facing } }
-  | { playSound: string };
-
-export interface ResponseEntry {
-  if?: Condition;
-  text?: string;
-  do?: Action[];
-}
-
-export interface TopicDef {
-  match: string[];
-  responses: ResponseEntry[];
-}
-
-export interface Hotspot {
-  id: string;
+export interface Item {
   name: string;
-  synonyms?: string[];
-  polygon: Pt[];
-  responses?: Record<string, ResponseEntry[]>;
-  /** "talk/ask X about Y" — matched against `match` phrases. */
-  topics?: TopicDef[];
-  /** Runs for a topic no `match` covers (before verbs.json unknownTopic). */
-  topicDefault?: ResponseEntry[];
-  /** An NPC stands here: sprite id + anchor point, pure data. */
-  sprite?: HotspotSpriteRef;
+  also?: string[];
+  /** Drawn in a 48x48 box. */
+  icon: string;
+  look: Response;
+  lick?: Response;
 }
 
-export interface RoomExit {
-  to: string;
-  polygon: Pt[];
-  arrive: { x: number; y: number; facing: Facing };
-  /** Optional gate: walking into the exit only fires when this passes. */
-  if?: Condition;
-  /** Runs when the gate fails (first-match, like any response list). */
-  blocked?: ResponseEntry[];
+export interface Doc {
+  style: "ticket" | "postcard" | "paper";
+  title?: string;
+  lines: string[];
+  foot?: string;
+}
+
+export interface Person {
+  name: string;
+  /** Head and shoulders, drawn in `box`. Two frames. */
+  portrait(talk: boolean): string;
+  box: [x: number, y: number, w: number, h: number];
+  back: string;
+  /** Voice pitch for the mumble, Hz. 0 = silent. */
+  pitch: number;
+}
+
+/** Art switches: name -> true while its condition passes. */
+export type View = Record<string, boolean>;
+
+export interface Actor {
+  /** Matches the thing you get when you tap it. */
+  id: string;
+  if?: Cond;
+  /** Local drawing box for every frame. */
+  box: [x: number, y: number, w: number, h: number];
+  frames: Record<string, string>;
+  /** Which frame, and where its (0, 0) sits, right now. */
+  play(t: number, s: { talking: boolean; still: boolean; view: View }): { frame: string; x: number; y: number };
+}
+
+/** What a cutscene can do. */
+export interface Stage {
+  /** Draw over everything each frame until the next call. World units. */
+  over(fn: ((c: CanvasRenderingContext2D, ms: number) => void) | null): void;
+  /** Draw between the room and the people in it. */
+  behind(fn: ((c: CanvasRenderingContext2D, ms: number) => void) | null): void;
+  /** Draw on the floor, where Mel was. */
+  under(fn: ((c: CanvasRenderingContext2D, ms: number) => void) | null): void;
+  hideMel(hidden: boolean): void;
+  hide(actor: string, hidden: boolean): void;
+  pose(name: string, ms: number): void;
+  melAt(): { x: number; y: number };
+  moveMel(x: number, y: number): void;
+  wait(ms: number): Promise<void>;
+  sfx(name: string): void;
+  /** A drawing, rasterised and ready for drawImage in its own box. */
+  art(svg: string, box: [number, number, number, number]): Promise<HTMLCanvasElement>;
+  say(step: string | [string, string]): Promise<void>;
+  pan(x: number, ms: number): Promise<void>;
 }
 
 export interface Room {
   id: string;
   name: string;
-  background: string;
-  walkable: Pt[];
-  playerStart: { x: number; y: number; facing: Facing };
-  exits: RoomExit[];
-  onEnter: ResponseEntry[];
-  /** Bare LOOK / "look around": the narrator's room survey — a broad,
-   *  orienting read that names who and what is here. First-match. */
-  lookAround?: ResponseEntry[];
-  hotspots: Hotspot[];
-  /** Fires once, when every score id authored in this room's JSON has been
-   *  awarded (ids inside this list itself are excluded — completion bonuses
-   *  are legal). */
-  onScoreComplete?: ResponseEntry[];
+  width: number;
+  /** Where Mel can walk. */
+  floor: { x0: number; x1: number; y0: number; y1: number };
+  start: { x: number; y: number; flip?: boolean };
+  view: Record<string, Cond>;
+  draw(v: View): string;
+  light?(v: View): string;
+  fore?(v: View): string;
+  actors?: Actor[];
+  /** Small living details, drawn every frame in world units. */
+  fx?(c: CanvasRenderingContext2D, t: number, v: View): void;
+  music?: string;
+  enter?: Entry[];
+  survey: Response;
+  /** "go left" -> use this thing. */
+  ways?: Record<string, string>;
+  scenes?: Record<string, (s: Stage) => Promise<void>>;
+  things: Record<string, Thing>;
+}
+
+export interface Death {
+  title: string;
+  text: string;
+  button: string;
+  /** Where to find it, for the gallery. Never a spoiler. */
+  hint: string;
 }
