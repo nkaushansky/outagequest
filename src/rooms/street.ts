@@ -7,15 +7,21 @@ import { draw, fore, light } from "./street.art";
 
 const TRUCK = { x: 1166, y: 300 };
 const CRAIG = 980;
-const ROBOT = { x: 682, y: 302 };
+const ROBOT = { x: 672, y: 278 };
+
+const CAB = "M139,-85 L147,-125 Q148,-130 152,-130 H194 Q199,-130 201,-125 L213,-85Z";
+
+// The pump once the hose is back on it, pasted over the one that's still filling the truck.
+const PUMP: [number, number, number, number] = [1040, 80, 150, 220];
+const HUNG_UP = { pumped: true, hungUp: true, adBoat: true, adTag: true, adLast: true };
 
 // The dog, over on the far side, where Mel was planning to sit.
 const shotgun = (o: { pant?: boolean; blink?: boolean }) =>
-  `<clipPath id="far"><path d="M139,-85 L147,-121 Q148,-126 152,-126 H182 Q187,-126 189,-121 L201,-85Z"/></clipPath><g clip-path="url(#far)">${at(181, -85, dog(o), 0.68)}</g>`;
+  `<clipPath id="far"><path d="${CAB}"/></clipPath><g clip-path="url(#far)">${at(191, -88, dog(o), 0.78, 5)}</g>`;
 
 // Merle, sitting in the cab with his elbow out.
 const driver = (o: { talk?: boolean; blink?: boolean }) =>
-  `<clipPath id="cab"><path d="M139,-85 L147,-121 Q148,-126 152,-126 H182 Q187,-126 189,-121 L201,-85Z"/></clipPath><g clip-path="url(#cab)">${at(162, -79, merle(o), 0.56)}</g>` + at(164, -79, merlesArm(), 0.56);
+  `<clipPath id="cab"><path d="${CAB}"/></clipPath><g clip-path="url(#cab)">${at(162, -90, merle(o), 0.48)}</g>` + at(162, -84, merlesArm());
 
 // ------------------------------------------------------------- the pump
 
@@ -115,7 +121,7 @@ const street: Room = {
         const bump = s.view.delivered || s.still ? 0 : p < 0.1 ? Math.sin(p * 10 * Math.PI) * -4 : 0;
         return { frame: s.view.delivered ? "done" : "lost", x: ROBOT.x, y: ROBOT.y + bump };
       } },
-    { id: "burrito", if: "robot_done", box: [-26, -68, 42, 24], frames: { on: burrito() }, play: () => ({ frame: "on", x: ROBOT.x, y: ROBOT.y }) },
+    { id: "burrito", if: "robot_done", box: [-26, -76, 42, 28], frames: { on: burrito() }, play: () => ({ frame: "on", x: ROBOT.x, y: ROBOT.y }) },
     { id: "craig", if: "!craig_gone", box: [-60, -192, 124, 204],
       frames: { ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7].map((i) => ["r" + i, craig({ run: i / 8 })])), ...Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7].map((i) => ["t" + i, craig({ run: i / 8, talk: true })])) },
       play: (t, s) => ({ frame: (s.talking && Math.floor(t / 130) % 2 ? "t" : "r") + (s.still ? 1 : Math.floor(t / 85) % 8), x: CRAIG, y: 306 }) },
@@ -576,8 +582,9 @@ const street: Room = {
       s.hideMel(true);
       s.hide("robot", true);
       s.sfx("engine");
-      s.over((c, ms) => {
-        const x = ROBOT.x + (ms / 1000) ** 2.1 * 420, y = ROBOT.y + Math.sin(ms / 40) * 1.4;
+      s.under((c, ms) => {
+        // Away from the wall, across the pavement and into the road.
+        const x = ROBOT.x + (ms / 1000) ** 2.1 * 420, y = ROBOT.y + Math.min(58, (x - ROBOT.x) * 0.15) + Math.sin(ms / 40) * 1.4;
         c.drawImage(bot, x - 44, y - 96, 92, 104);
         c.save();
         c.translate(x, y - 46);
@@ -591,10 +598,10 @@ const street: Room = {
       await s.wait(500);
     },
     async climb(s) {
-      s.moveMel(ROBOT.x, ROBOT.y - 44);
+      s.moveMel(ROBOT.x - 4, ROBOT.y - 44);
       s.sfx("pop");
       await s.wait(350);
-      s.pose("reach", 900);
+      s.pose("up", 900);
       await s.wait(450);
     },
     async pumping(s) {
@@ -606,29 +613,32 @@ const street: Room = {
       for (let i = 0; i < 8; i++) frames.push(await s.art(craig({ run: i / 8 }), [-60, -192, 124, 204]));
       s.hide("craig", true);
       s.sfx("whoosh");
-      s.over((c, ms) => {
+      s.under((c, ms) => {
         const p = Math.min(1, ms / 1100), k = 1 + p * 0.7, x = CRAIG - p * 60, y = 306 + p * p * 260;
         c.drawImage(frames[Math.floor(ms / 50) % 8]!, x - 60 * k, y - 192 * k, 124 * k, 204 * k);
       });
       await s.wait(1150);
-      s.over(null);
+      s.under(null);
     },
     async aboard(s) {
-      const him = await s.art(at(0, 0, s.mel(), 0.8), [-70, -180, 140, 200]);
+      const him = await s.art(at(0, 0, s.mel(), 0.8), [-70, -180, 140, 200]), pump = await s.art(draw(HUNG_UP), PUMP);
       s.hideMel(true);
       s.sfx("thud");
-      s.behind((c) => c.drawImage(him, TRUCK.x - 25, TRUCK.y - 214, 140, 200));
+      s.behind((c) => {
+        c.drawImage(pump, ...PUMP);
+        c.drawImage(him, TRUCK.x - 25, TRUCK.y - 214, 140, 200);
+      });
       await s.wait(350);
     },
     async leave(s) {
       const him = await s.art(at(0, 0, s.mel("reach"), 0.8), [-70, -180, 140, 200]);
       const t = await s.art(truck() + shotgun({ pant: true }) + driver({}), [-8, -142, 286, 156]);
-      const puff = await s.art(circ(0, 0, 14, "#d9c6d6", { s: 1.6 }), [-18, -18, 36, 36]);
+      const puff = await s.art(circ(0, 0, 14, "#d9c6d6", { s: 1.6 }), [-18, -18, 36, 36]), pump = await s.art(draw(HUNG_UP), PUMP);
       s.hide("truck", true);
       s.hide("merle", true);
       s.hide("dog", true);
       s.hideMel(true);
-      s.behind(null);
+      s.behind((c) => c.drawImage(pump, ...PUMP));
       s.sfx("engine");
       const { x, y } = TRUCK;
       s.under((c, ms) => {

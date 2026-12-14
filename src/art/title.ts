@@ -9,8 +9,8 @@ const G = 590; // the street
 const house = (x: number, w: number, h: number, wall: string, roof: string, sag = 0, lit = "#ff5547") =>
   rect(x, G - h, w, h, wall, { s: 3 }) + `<path d="M${x + w * 0.7},${G - h} h${w * 0.3} v${h} h${-w * 0.3}z" fill="#1a0f33" opacity=".28"/>` +
   path(`M${x - 12},${G - h + 4} L${x + w * 0.2},${G - h - 44 + sag} Q${x + w / 2},${G - h - 44 + sag * 1.6} ${x + w * 0.8},${G - h - 44 + sag} L${x + w + 12},${G - h + 4}Z`, roof, { s: 3 }) +
-  [0.16, 0.6].map((k) => rect(x + w * k, G - h + 24, w * 0.22, 28, lit, { s: 2.6 }) + path(`M${x + w * (k + 0.11)},${G - h + 24} v28 M${x + w * k},${G - h + 38} h${w * 0.22}`, "none", { s: 2 })).join("") +
-  path(`M${x + w * 0.4},${G} v-34 q0,-6 6,-6 h${w * 0.12} q6,0 6,6 v34z`, "#3a2350", { s: 2.6 });
+  [0.09, 0.69].map((k) => rect(x + w * k, G - h + 24, w * 0.22, 28, lit, { s: 2.6 }) + path(`M${x + w * (k + 0.11)},${G - h + 24} v28 M${x + w * k},${G - h + 38} h${w * 0.22}`, "none", { s: 2 })).join("") +
+  path(`M${x + w * 0.44 - 6},${G} v-34 q0,-6 6,-6 h${w * 0.12} q6,0 6,6 v34z`, "#3a2350", { s: 2.6 });
 
 const puff = (x: number, y: number, r: number) => at(x, y, path("M-34,12 q-14,-16 4,-24 q4,-20 24,-14 q16,-12 26,4 q20,2 14,20 q4,16 -16,16 q-14,10 -26,2 q-18,6 -26,-4z", "#f3d3c6", { s: 3 * 36 / r }) + path("M-12,6 q8,10 18,2", "none", { s: 2.4 * 36 / r, sc: "#b98fa0" }), r / 36);
 
@@ -24,8 +24,8 @@ export function picture(): string {
   t += circ(640, 470, 330, "#fff0b8", { s: 0, x: 'opacity=".28"' });
   // Hills, and the tower that promised nothing.
   t += path("M-10,520 Q160,420 340,480 T700,470 T1010,450 T1300,490 V720 H-10Z", "#8a5a9a", { s: 0 }) + path("M-10,560 Q200,490 420,540 T900,520 T1300,550 V720 H-10Z", "#6b4487", { s: 0 });
-  t += path("M196,540 L212,380 M284,540 L268,380 M240,540 V380 M203,470 H277 M208,430 L274,500 M272,430 L206,500", "none", { s: 5 }) +
-    path("M180,318 Q180,276 240,266 Q300,276 300,318 V362 Q300,388 240,392 Q180,388 180,362Z", "#e9b7a0", { s: 3.6 }) + path("M262,271 Q300,280 300,318 V362 Q298,384 262,390Z", "#7a3f6a", { s: 0, x: 'opacity=".35"' }) + text("UPTIME", 240, 345, 25, INK, { align: "middle" });
+  t += path("M196,540 L212,380 M284,540 L268,380 M240,590 V380 M203,470 H277 M208,430 L274,500 M272,430 L206,500", "none", { s: 5 }) +
+    path("M180,318 Q180,276 240,266 Q300,276 300,318 V362 Q300,388 240,392 Q180,388 180,362Z", "#e9b7a0", { s: 3.6 }) + path("M262,271 Q300,280 300,318 V362 Q298,384 262,390Z", "#7a3f6a", { s: 0, x: 'opacity=".35"' }) + text("UPTIME", 240, 344, 21, INK, { align: "middle" });
   // Wires that used to go places.
   t += path("M1040,600 V330 M1012,356 h56 M1018,378 h44", "none", { s: 8 }) + path("M1014,352 Q1160,430 1300,360 M1066,352 Q1180,420 1300,340", "none", { s: 2.6 }) + path("M1014,352 Q960,400 930,505 q-4,16 6,22", "none", { s: 2.6 }) + path("M930,524 l-9,-5 M938,528 l3,-12 M934,530 l-4,9", "none", { s: 3, sc: "#ffe066" });
   // The far houses got off easy.
@@ -46,7 +46,7 @@ export function picture(): string {
   // Birds. The pole doesn't do anything else now.
   for (const [x, y, f] of [[1018, 350, -1], [1064, 350, 1], [884, 345, 1]] as const) t += `<g transform="translate(${x},${y}) scale(${1.1 * f},1.1)">${pigeon()}</g>`;
   // Street.
-  t += rect(-10, G, 1300, 16, "#e0b7ae", { s: 3 }) + rect(-10, G + 16, 1300, 130, "#4b3a66", { s: 3 }) + `<path d="M20,684 h90 M190,684 h90 M360,684 h90 M530,684 h90 M700,684 h90 M870,684 h90 M1040,684 h90 M1210,684 h90" stroke="#ffd166" stroke-width="7" opacity=".7"/>`;
+  t += rect(-10, G, 1300, 16, "#e0b7ae", { s: 3 }) + rect(-10, G + 16, 1300, 130, "#4b3a66", { s: 3 }) + `<path d="M-85,684 h90 M85,684 h90 M255,684 h90 M425,684 h90 M595,684 h90 M765,684 h90 M935,684 h90 M1105,684 h90 M1275,684 h90" stroke="#ffd166" stroke-width="7" opacity=".7"/>`;
   t += poly([[-10, 622], [1290, 622], [1290, 606], [-10, 606]], "#6a5488", { s: 0 });
   t += at(528, G + 26, mel({ pose: "phone" }), 0.86);
   return t;
@@ -57,8 +57,8 @@ export function logo(): string {
   const word = "OUTAGE QUEST", size = 128, k = size / 100, table = LETTERS["fat"]!;
   const tilt = [-3, 2, -1.5, 2, -2, 13, 0, 2, -2, 1.5, -2.5, 3], drop = [4, -3, 2, -4, 0, 15, 0, -2, 3, -3, 2, -2];
   const wide = [...word].reduce((s, c) => s + (c === " " ? 30 : table[c]![0] * k - 1), 0);
-  const fit = 872 / wide;
-  let x = (900 - 872) / 2, back = "", mid = "", top = "";
+  const fit = 856 / wide;
+  let x = (900 - 856) / 2, back = "", mid = "", top = "";
   [...word].forEach((c, i) => {
     const w = (c === " " ? 30 : table[c]![0] * k - 1) * fit;
     if (c !== " ") {

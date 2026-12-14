@@ -60,7 +60,7 @@ export const ITEMS: Record<string, Item> = {
   },
   tag: {
     name: "price tag", also: ["tag", "price", "twelve dollar tag"],
-    icon: at(24, 25, path("M-19,0 L-9,-13 H19 V13 H-9Z", "#ffd166", { s: 2.4 }) + circ(-10, 0, 2.8, INK, { s: 0 }) + path("M-11,0 q-8,-14 0,-20", "none", { s: 1.8 }) + text("$12", 6, 6, 15, INK, { align: "middle" }), 1, -10),
+    icon: at(24, 25, path("M-21,0 L-12,-13 H21 V13 H-12Z", "#fff6e6", { s: 2.4 }) + path("M-14,0 q-8,-12 0,-19", "none", { s: 1.8, sc: "#fff" }) + circ(-14, 0, 2.2, INK, { s: 0 }) + text("$12", 4.4, 4.6, 12.4, "#c83a4a", { align: "middle" }), 1, -10),
     look: "It says $12. Away from the flamingo, it could be for anything.",
     lick: "String, and a little flamingo.",
     miss: [{ loop: [

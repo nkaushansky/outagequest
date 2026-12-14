@@ -30,10 +30,10 @@ export function merle(o: { talk?: boolean; blink?: boolean } = {}): string {
   return t;
 }
 
-/** His arm, hanging out of the truck. Same collar as the rest of him. */
+/** His arm, along the truck's window sill. The sill is y = 0, his collar's at x = 0. */
 export const merlesArm = (): string =>
-  path("M-37,21 q-3,16 9,17 q12,0 9,-15z", "#e0a27c", { s: 2.4 }) + path("M-29,30 v7 M-24,30 v6", "none", { s: 1.8, sc: "#bd7a58" }) +
-  path("M-38,-9 H-8 Q-8,8 -15,24 Q-27,28 -40,23 Q-46,6 -38,-9Z", "#5f7f95", { s: 2.6 }) + path("M-39,17 Q-27,22 -14,18", "none", { s: 2, sc: "#3f5b70" });
+  path("M-19,-9 Q-31,-8 -33,2 Q-34,11 -25,11 L-2,9 L-3,0 L-14,-1Z", "#5f7f95", { s: 2.4 }) + path("M-24,4 q5,-1 9,0", "none", { s: 1.8, sc: "#3f5b70" }) +
+  path("M-3,0 q10,-2 13,3 q1,6 -5,6 l-7,0z", "#e0a27c", { s: 2 }) + path("M4,2.6 h5.6 M3.6,5.6 h5.6", "none", { s: 1.2, sc: "#8f5a3f" });
 
 // ---- Brayden. VP of Incident Excellence. --------------------------------
 
@@ -74,32 +74,34 @@ export function craig(o: { run?: number; talk?: boolean; blink?: boolean; bust?:
     const up = Math.max(0, Math.sin(p)) * 17, kx = x + 7 + up * 0.75, ky = -42 - up * 0.65, fx = x + 2 - up * 0.1, fy = -5 - up * 1.15;
     const c = back ? dark : skin;
     return path(`M${x},-70 L${kx},${ky} L${fx},${fy}`, "none", { s: 15 }) + path(`M${x},-70 L${kx},${ky} L${fx},${fy}`, "none", { s: 10, sc: c }) +
-      path(`M${fx - 6},${fy - 9} L${fx + 5},${fy - 9}`, "none", { s: 6, sc: "#fff" }) +
+      path(`M${fx - 7},${fy - 12.5} h14 v7 h-14z`, "#fff", { s: 2 }) +
       path(`M${fx - 9},${fy + 4} q-1,-10 8,-10 q10,0 16,5 q2,5 -3,6 q-11,1 -21,-1`, back ? "#c93a28" : "#ff5547", { s: 2.4 });
   };
   const bob = -Math.abs(Math.cos(w)) * 5;
-  const swing = Math.sin(w) * 9;
+  const swing = Math.sin(w) * 9, ex = -30 - swing * 0.4;
   let t = "";
   if (!o.bust) {
     t += circ(2, 1, 28, INK, { ry: 6, s: 0, x: 'opacity=".4"' }) + `<g transform="translate(0,${bob})">` + legFor(5, w + Math.PI, true) + legFor(-7, w, false);
     t += path("M-19,-84 H18 L22,-58 L4,-55 L-1,-66 L-5,-55 L-23,-58Z", "#2b3f7a", { s: 2.6 });
-    t += path(`M17,-112 Q${31 + swing * 0.3},-104 ${30 + swing * 0.5},-90 L${44 + swing},${-100 - swing * 0.4}`, "none", { s: 13.5 }) + path(`M17,-112 Q${31 + swing * 0.3},-104 ${30 + swing * 0.5},-90 L${44 + swing},${-100 - swing * 0.4}`, "none", { s: 8.6, sc: dark });
+    const bx = 44 + swing, by = -100 - swing * 0.4, back = `M17,-112 Q${31 + swing * 0.3},-104 ${30 + swing * 0.5},-90 L${bx - 3},${by + 2}`;
+    t += path(back, "none", { s: 13.5 }) + path(back, "none", { s: 8.6, sc: dark }) + circ(bx, by, 6, dark, { s: 2.4 }) + path(`M${bx - 0.5},${by - 2.4} h4 M${bx - 0.2},${by + 1} h4`, "none", { s: 1.5 });
+    t += path(`M-17,-111 Q-32,-104 ${ex},-88`, "none", { s: 13.5 }) + path(`M-17,-111 Q-32,-104 ${ex},-88`, "none", { s: 8.6, sc: skin });
   } else t += `<g>`;
-  t += path("M-20,-118 Q-25,-100 -20,-80 H19 Q25,-100 20,-118 Q9,-122 8,-110 Q0,-104 -8,-110 Q-9,-122 -20,-118", "#c6e34a", { s: 2.6 }) + path("M-22,-96 H22", "none", { s: 5, sc: "#f3ffd0" });
+  t += path("M-20,-118 Q-25,-100 -20,-80 H19 Q25,-100 20,-118 Q9,-122 8,-110 Q0,-104 -8,-110 Q-9,-122 -20,-118", "#c6e34a", { s: 2.6 }) + `<path d="M-21,-96 H20.6" stroke="#f3ffd0" stroke-width="5"/>`;
   t += path("M-7,-124 h14 v12 q-7,6 -14,0z", dark, { s: 2 });
   t += path("M-19,-150 Q-20,-172 0,-172 Q20,-172 19,-150 Q19,-128 3,-120 Q-14,-123 -19,-150", skin, { s: 2.8 }) + `<path d="M10,-170 Q20,-165 18,-149 Q18,-129 4,-121 Q15,-136 10,-170" fill="${dark}" opacity=".5"/>`;
   t += circ(-20, -147, 4.2, skin, { s: 2.2, ry: 6 }) + circ(20, -147, 4.2, dark, { s: 2.2, ry: 6 });
   t += path("M-21,-157 Q-24,-182 0,-183 Q24,-182 21,-157 Q10,-164 0,-164 Q-12,-164 -21,-157", "#2a1b22", { s: 2.6 });
   t += path("M-22,-164 Q0,-173 22,-164 L22,-156 Q0,-165 -22,-156Z", "#fff6ea", { s: 2.2 }) + path("M-22,-160 Q0,-169 22,-160", "none", { s: 2.4, sc: "#ff5547" });
-  t += eyes(-8, 9, -147, 6.6, { dx: 1.6, shut: o.blink }) + path("M-15,-156 q6,-3 12,1 M4,-155 q6,-4 12,-1", "none", { s: 2.6 });
+  t += eyes(-8, 9, -147, 6.6, { dx: o.bust ? 1.6 : -1.8, shut: o.blink }) + path("M-15,-156 q6,-3 12,1 M4,-155 q6,-4 12,-1", "none", { s: 2.6 });
   t += path("M1,-143 q5,4 0,7", "none", { s: 2, sc: "#6d3f25" });
   t += o.talk ? circ(1, -130, 5, "#5a1a22", { ry: 4.4, s: 2 }) : path("M-5,-131 h11", "none", { s: 2.4 });
   t += `<path d="M16,-160 q4,6 0,8 q-4,-2 0,-8" fill="#9fe0f0" stroke="${INK}" stroke-width="1.2"/>`;
   if (!o.bust) {
     const hx = -2 - swing, hy = -98 + swing * 0.5;
-    t += path(`M-18,-112 Q-34,-104 ${-30 - swing * 0.4},-88 L${hx},${hy}`, "none", { s: 13.5 }) + path(`M-18,-112 Q-34,-104 ${-30 - swing * 0.4},-88 L${hx},${hy}`, "none", { s: 8.6, sc: skin });
+    t += path(`M${ex},-88 L${hx - 4},${hy + 1}`, "none", { s: 13.5 }) + path(`M${ex},-88 L${hx - 4},${hy + 1}`, "none", { s: 8.6, sc: skin }) + circ(hx, hy, 6.4, skin, { s: 2.4 }) + path(`M${hx + 1},${hy - 2.5} h4 M${hx + 1.4},${hy + 1} h4`, "none", { s: 1.5 });
     // His watch. It has questions.
-    t += circ(hx - 8, hy + 2, 5.4, INK, { s: 1.6 }) + circ(hx - 8, hy + 2, 3, "#ff3b30", { s: 0 });
+    t += circ(hx - 10, hy + 2.6, 5, INK, { s: 1.6 }) + circ(hx - 10, hy + 2.6, 2.8, "#ff3b30", { s: 0 });
   }
   return t + "</g>";
 }
@@ -127,21 +129,24 @@ export function robot(o: { done?: boolean; talk?: boolean; face?: boolean } = {}
   t += path("M-31,-42 q0,-5 5,-5 h52 q5,0 5,5 l-2,28 q-1,4 -5,4 h-48 q-4,0 -5,-4z", "#f4f8fc", { s: 2.8 }) + path("M-31,-38 h62", "none", { s: 3.4, sc: "#ff8a3a" });
   // Facing the wall, so this is its back.
   if (o.face) t += rect(-20, -34, 40, 18, "#173a4a", { s: 2, x: 'rx="5"' }) + circ(-9, -25, 3, "#7df3e1", { s: 0 }) + circ(9, -25, 3, "#7df3e1", { s: 0 }) + (o.talk ? circ(0, -21, 3.4, "#7df3e1", { s: 0, ry: 2.4 }) : "");
-  else t += rect(-19, -33, 38, 15, o.done ? "#2fb574" : "#fff", { s: 1.8, x: 'rx="2"' }) + text(o.done ? "DONE" : "FOR: 40", 0, o.done ? -22.2 : -22.4, o.done ? 10 : 7.8, o.done ? "#fff" : INK, { align: "middle" });
+  else t += rect(-19, -33, 38, 15, o.done ? "#2fb574" : "#fff", { s: 1.8, x: 'rx="2"' }) + text(o.done ? "DONE" : "FOR: 40", 0, o.done ? -22 : -22.4, o.done ? 9.5 : 7.8, o.done ? "#fff" : INK, { align: "middle" });
   return t;
 }
 
 /** What it was all for. Sits in the robot's open top. */
 export const burrito = (): string =>
-  path("M-23,-46 L-19,-58 Q-6,-66 7,-61 Q13,-57 12,-46Z", "#e9d3a6", { s: 2 }) + path("M-23,-46 L-19,-58 Q-12,-62 -5,-63 L-8,-57 L-3,-53 L-8,-46Z", "#c9ccd6", { s: 1.8 }) + path("M-18,-55 l4,3 M-13,-59 l2,4 M-19,-49 l5,0", "none", { s: 1.2, sc: "#8d95b5" }) + path("M2,-57 l3,2 M7,-54 l2,2 M1,-50 l3,1", "none", { s: 1.6, sc: "#b98a4a" });
+  `<g transform="translate(-3,-52) rotate(-24)">` + path("M-8,4 V-12 Q-8,-20 0,-20 Q8,-20 8,-12 V8Z", "#ecd3a0", { s: 2.2 }) + path("M-9,2 V-6 l4,-3 l4,3 l4,-3 l4,3 l2,-2 V10Z", "#cfd4de", { s: 2 }) +
+  path("M-4,-1 l2,3 M4,-1 l-2,4", "none", { s: 1.3, sc: "#8d95a8" }) + path("M-4,-14 h1 M2,-16 h1 M3,-11 h1", "none", { s: 2, sc: "#a8743a" }) + "</g>";
 
 /** The dog. Called shotgun. Collar at (0, 0). */
 export const dog = (o: { pant?: boolean; blink?: boolean } = {}): string =>
-  path("M-11,12 Q-13,-4 -6,-8 H7 Q13,-2 12,12Z", "#f3ead2", { s: 2.2 }) + path("M-10,-3 q10,5 20,0", "none", { s: 3, sc: "#c83a4a" }) +
-  path("M-12,-20 Q-12,-33 1,-33 Q11,-33 12,-24 L22,-20 Q25,-16 21,-13 L11,-9 Q-2,-5 -9,-11 Q-12,-14 -12,-20", "#f3ead2", { s: 2.2 }) +
-  path("M-5,-33 Q-19,-36 -18,-20 Q-16,-12 -10,-14 Q-5,-20 -5,-33", "#8a5636", { s: 2.2 }) + path("M17,-21 q7,-1 6,3 q-2,3 -6,1z", INK, { s: 1 }) +
-  (o.blink ? path("M3,-23 h6", "none", { s: 2.2 }) : circ(6, -23, 2.4, INK, { s: 0 }) + circ(6.8, -23.8, 0.8, "#fff", { s: 0 })) +
-  (o.pant ? path("M12,-11 q1,9 5,8 q4,-1 2,-10z", "#ff8fa3", { s: 1.6 }) : path("M10,-11 q6,1 10,-3", "none", { s: 1.8 }));
+  path("M-15,16 Q-16,-2 -8,-7 H8 Q16,-2 15,16Z", "#d9964f", { s: 2.4 }) + path("M-10,-2 q10,5 20,0", "none", { s: 6.4 }) + path("M-10,-2 q10,5 20,0", "none", { s: 3, sc: "#37a597" }) +
+  // Head, then the ears, which have never once been up.
+  path("M-15,-25 Q-15,-41 0,-41 Q15,-41 15,-25 Q15,-6 0,-6 Q-15,-6 -15,-25", "#d9964f", { s: 2.6 }) + path("M-3,-39.6 H3 L5,-24 H-5Z", "#fff1d8", { s: 0 }) +
+  path("M-8,-40 Q-22,-43 -24,-25 Q-25,-9 -18,-9 Q-12,-10 -12,-24 Q-12,-33 -8,-40", "#6e3d22", { s: 2.4 }) + path("M8,-40 Q22,-43 24,-25 Q25,-9 18,-9 Q12,-10 12,-24 Q12,-33 8,-40", "#6e3d22", { s: 2.4 }) +
+  (o.pant ? path("M-4,-11 h8 v11 q-4,6 -8,0z", "#ff8fa3", { s: 2 }) + path("M0,-8 v6", "none", { s: 1.2, sc: "#d95f7a" }) : path("M-1,-10 h6 v4 q-3,4 -6,0z", "#ff8fa3", { s: 1.8 })) +
+  circ(0, -15.5, 10, "#fff1d8", { ry: 7.4, s: 2 }) + path("M-5.4,-21.6 q5.4,-2.4 10.8,0 q0,5 -5.4,6.4 q-5.4,-1.4 -5.4,-6.4", INK, { s: 1 }) + `<path d="M-3,-21 h3.4" stroke="#fff" stroke-width="1.4" opacity=".7"/>` + path("M0,-16 v3 M-5.4,-13.6 q2.7,3 5.4,.6 q2.7,2.4 5.4,-.6", "none", { s: 1.6 }) +
+  (o.blink ? path("M-9.5,-27 h5 M4.5,-27 h5", "none", { s: 2.2 }) : circ(-7, -27, 2.7, INK, { s: 0 }) + circ(7, -27, 2.7, INK, { s: 0 }) + circ(-6.1, -28, 0.9, "#fff", { s: 0 }) + circ(7.9, -28, 0.9, "#fff", { s: 0 }));
 
 /** Same-day. Nobody's driving. Faces left, wheels at y = 0. About 400 x 190. */
 export const van = (): string =>
@@ -149,7 +154,7 @@ export const van = (): string =>
   path("M10,-26 Q6,-70 34,-88 L74,-150 Q82,-164 104,-164 H386 Q398,-164 398,-150 V-20 H12Z", "#f4f8fc", { s: 4 }) +
   path("M12,-40 H398 V-20 H12Z", "#b9c6d6", { s: 3 }) + path("M46,-88 L82,-144 H140 V-84 H46Z", "#23384f", { s: 3.4 }) + `<path d="M62,-92 L92,-140 h14 L76,-92Z" fill="#fff" opacity=".2"/>` +
   path("M150,-154 V-34", "none", { s: 2.4 }) + path("M8,-52 h20 v14 h-18z", "#ffd166", { s: 2.6 }) +
-  text("SAME DAY", 270, -98, 40, "#ff5547", { align: "middle", s: 2 }) + text("no driver, no problem", 270, -70, 17, "#2b3f7a", { align: "middle", font: "soft" }) +
+  text("SAME DAY", 274, -99, 36, "#ff5547", { align: "middle", s: 2 }) + text("no driver, no problem", 270, -70, 17, "#2b3f7a", { align: "middle", font: "soft" }) +
   path("M104,-164 q4,-16 22,-16 q18,0 22,16z", "#2d2640", { s: 2.6 }) +
   [78, 318].map((x) => circ(x, -18, 29, "#1d1530", { s: 4 }) + circ(x, -18, 13, "#8d82a8", { s: 3 })).join("");
 
@@ -160,14 +165,16 @@ export const pigeon = (o: { peck?: boolean } = {}): string =>
     : path("M4,-17 L5,-25 L13,-24 L12,-14Z", "#4f8a7c", { s: 1.6 }) + circ(9, -27, 5.6, "#5f6a94", { s: 2 }) + circ(10.6, -28, 1.5, "#ffb020", { s: 0.8 }) + path("M14,-27 l7,2 l-7,1.6z", "#e0a33a", { s: 1.2 }));
 
 /** Merle's truck, facing right, wheels at y = 0. About 268 x 138. The cab
- *  window opening is at (136..194, -128..-80). */
+ *  window opening is at (138..214, -131..-84). */
 export const truck = (): string =>
   circ(134, 1, 140, INK, { ry: 8, s: 0, x: 'opacity=".4"' }) +
-  path("M6,-78 H118 L130,-126 Q133,-136 144,-136 H186 Q196,-136 200,-127 L214,-80 H250 Q264,-78 264,-62 V-24 H4 V-72 Q4,-78 6,-78", "#c9602f", { s: 3.2 }) +
-  path("M4,-52 H264 V-36 H4Z", "#f3dfb8", { s: 2.4 }) + path("M6,-78 H118 L117,-68 H6Z", "#8f3f1e", { s: 2.4 }) +
-  path("M138,-84 L146,-122 Q147,-127 152,-127 H182 Q188,-127 190,-121 L202,-84Z", "#2a1c38", { s: 3 }) +
-  path("M122,-76 V-26 M208,-78 V-26", "none", { s: 2.2 }) + path("M126,-62 h13", "none", { s: 4.4 }) + path("M127,-62 h11", "none", { s: 2, sc: "#d9d4de" }) +
+  path("M6,-78 H118 L130,-130 Q133,-140 144,-140 H198 Q208,-140 212,-131 L226,-80 H250 Q264,-78 264,-62 V-24 H4 V-72 Q4,-78 6,-78", "#c9602f", { s: 3.2 }) +
+  // The bed: posts, a roll of fence wire, and the side they're behind.
+  path("M6,-78 H118 L117,-68 H6Z", "#8f3f1e", { s: 2.4 }) + path("M24,-64 l14,-44 l5,1 l-12,43z M52,-64 l6,-50 l5,0 l-4,50z M76,-64 l-2,-38 l5,0 l3,38z", "#a0764a", { s: 2 }) +
+  circ(98, -75, 13, "none", { s: 6 }) + circ(98, -75, 13, "none", { s: 3, sc: "#b9b4c4" }) + circ(98, -75, 7, "none", { s: 5 }) + circ(98, -75, 7, "none", { s: 2.4, sc: "#d9d4de" }) +
+  path("M5,-68 H117 V-52 H5Z", "#c9602f", { s: 2.4 }) + path("M4,-52 H264 V-36 H4Z", "#f3dfb8", { s: 2.4 }) +
+  path("M138,-84 L146,-126 Q147,-131 152,-131 H194 Q200,-131 202,-125 L214,-84Z", "#2a1c38", { s: 3 }) +
+  path("M122,-76 V-26 M220,-78 V-26", "none", { s: 2.2 }) + path("M126,-62 h13", "none", { s: 4.4 }) + path("M127,-62 h11", "none", { s: 2, sc: "#d9d4de" }) +
   circ(255, -62, 7, "#ffe9a8", { s: 2.4, ry: 8 }) + rect(246, -30, 24, 10, "#b9b4c4", { s: 2.4 }) + rect(-4, -30, 20, 10, "#b9b4c4", { s: 2.4 }) +
-  path("M24,-68 l14,-40 l5,1 l-12,39z M52,-68 l6,-46 l5,0 l-4,46z M76,-68 l-2,-34 l5,0 l3,34z", "#a0764a", { s: 2 }) + circ(98, -78, 13, "none", { s: 3.2, sc: "#8d82a8" }) + circ(98, -78, 8, "none", { s: 2.4, sc: "#b9b4c4" }) +
   [58, 220].map((x) => path(`M${x - 33},-24 a33,33 0 0 1 66,0z`, "#4a2416", { s: 2.4 }) + circ(x, -22, 23, "#1d1530", { s: 3.4 }) + circ(x, -22, 10, "#d9d4de", { s: 2.6 }) + circ(x, -22, 3.4, "#8d82a8", { s: 1.4 })).join("") +
   path("M18,-14 q60,6 14,-8", "none", { s: 0 });

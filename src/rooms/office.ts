@@ -448,21 +448,20 @@ const office: Room = {
   },
   scenes: {
     async zap(s) {
-      const box: [number, number, number, number] = [-80, -200, 160, 240];
+      const box: [number, number, number, number] = [-80, -216, 160, 256];
       const [bones, pile] = [await s.art(`<g transform="scale(.92)">${xray()}</g>`, box), await s.art(ashes(), box)];
       s.moveMel(445, 332);
       s.sfx("zap");
       s.hideMel(true);
       s.over((c, ms) => {
-        if (Math.floor(ms / 90) % 2) {
-          c.fillStyle = "rgba(88,224,255,.35)";
-          c.fillRect(0, 0, 640, 360);
-        }
-        c.drawImage(bones, 445 - 80 + (Math.floor(ms / 45) % 2) * 2, 332 - 200, 160, 240);
+        // One flash that fades. A strobe isn't worth it for a joke.
+        c.fillStyle = `rgba(88,224,255,${0.35 * Math.max(0, 1 - ms / 900)})`;
+        c.fillRect(0, 0, 640, 360);
+        c.drawImage(bones, 445 - 80 + (Math.floor(ms / 45) % 2) * 2, 332 - 216, 160, 256);
       });
       await s.wait(1000);
       s.over(null);
-      s.under((c) => c.drawImage(pile, 445 - 80, 332 - 200, 160, 240));
+      s.under((c) => c.drawImage(pile, 445 - 80, 332 - 216, 160, 256));
       await s.wait(500);
     },
   },
@@ -470,7 +469,7 @@ const office: Room = {
   fx(c, t, v, mel) {
     // He's holding the other end, so it goes where he goes.
     if (v.endDoor || v.endRack) {
-      const [x, y] = v.endDoor ? [600, 180] : [510, 250];
+      const [x, y] = v.endDoor ? [v.open ? 613 : 600, 180] : [510, 250];
       const hx = mel.x + (mel.flip ? -27 : 27), hy = mel.y - 60;
       c.lineCap = "round";
       for (const [w, ink] of [[5.4, "#150d24"], [2.6, "#3fa9ff"]] as const) {
@@ -485,7 +484,7 @@ const office: Room = {
     // Every red light in here blinks together. It's the only teamwork.
     if (t % 1100 > 550) {
       c.fillStyle = "#3a1a2c";
-      for (const [x, y, r] of [...[0, 1, 2, 3].map((i) => [319 + i * 7.6, 59 - i * 0.5, 2.5]), [396, 241, 3.4], [232, 300, 2.6]] as [number, number, number][]) {
+      for (const [x, y, r] of [...[0, 1, 2, 3].map((i) => [319 + i * 7.6, 59 - i * 0.5, 2.5]), [408, 238.6, 2.5], [232, 300, 2.6]] as [number, number, number][]) {
         c.beginPath();
         c.arc(x, y, r, 0, 7);
         c.fill();
@@ -506,7 +505,7 @@ const office: Room = {
       const p = (t / 2600 + k / 2) % 1;
       c.globalAlpha = Math.sin(p * Math.PI) * 0.8;
       c.beginPath();
-      for (let i = 0; i < 8; i++) c.lineTo(245 + k * 5 + Math.sin(i * 0.9 + t / 420 + k) * 2.4, 187 - p * 14 - i * 2.2);
+      for (let i = 0; i < 20; i++) c.lineTo(245 + k * 5 + Math.sin(i * 0.33 + t / 420 + k) * 2.4, 187 - p * 14 - i * 0.82);
       c.stroke();
     }
     c.globalAlpha = 1;
@@ -553,7 +552,7 @@ function windowG(){
   s+=poly([[133,55],[138,55],[136,147],[131,147]],'#7a4a3c',{s:1.4});
   // blinds, hung crooked
   for(let i=0;i<6;i++){const y=54+i*4.4;s+=`<path d="M91,${y-1} L181,${y+4+i*0.9}" stroke="${i%2?'#e7d7b8':'#cdb993'}" stroke-width="3.4"/>`}
-  s+=path('M172,90 q4,14 -1,26','none',{s:1.2,sc:'#e7d7b8'})+circ(171,118,2.2,'#e7d7b8',{s:1});
+  s+=path('M172,83 q4,18 -1,33','none',{s:1.2,sc:'#e7d7b8'})+circ(171,118,2.2,'#e7d7b8',{s:1});
   s+=poly([[80,153],[190,147],[194,155],[78,162]],'#8f5a45',{s:2.2});
   return g('window',s);
 }
@@ -561,7 +560,7 @@ function corkboard(){
   let s=poly([[203,38],[262,34],[264,92],[206,97]],'#6b4226',{s:2.4})+poly([[208,43],[257,39],[259,87],[211,91]],'#c08a4e',{s:1});
   const n: [number,number,string,number][]=[[213,48,'#ffe45e',-6],[227,46,'#ff8fa3',4],[241,44,'#8be0d0',-3],[216,62,'#ffe45e',5],[231,60,'#ffe45e',-8],[245,59,'#ffb35c',6],[214,76,'#8be0d0',-4],[229,74,'#ffe45e',3]];
   for(const [x,y,c,r] of n) s+=`<g transform="rotate(${r} ${x+5} ${y+5})"><rect x="${x}" y="${y}" width="11.5" height="11" fill="${c}" stroke="${INK}" stroke-width=".8"/><path d="M${x+2},${y+4}h7M${x+2},${y+7}h5" stroke="#4a3320" stroke-width="1" opacity=".65"/></g>`;
-  s+=`<path d="M232,68 q14,22 26,14 q10,-6 8,20" fill="none" stroke="#d8413a" stroke-width="1.2"/>`;
+  s+=path('M219,52 Q227,70 236,64 T250,62','none',{s:1.3,sc:'#d8413a'})+[[219,51.5],[236,64],[250,61.5]].map(([x,y])=>circ(x!,y!,1.7,'#d8413a',{s:.9})).join('');
   return g('corkboard',s);
 }
 function shelf(){
@@ -601,7 +600,7 @@ function monitors(){
 function page(v: View){
   const face=v.rackOff
     ? text('...',389,150,26,'#8d82a8',{align:'middle'})
-    : text('ALL OK?',389,135,10.5,v.yes?'#0d3b2c':'#ffd0c4',{align:'middle',r:-9})+text(v.yes?'YES':'NO',390,164,v.yes?25:29,v.yes?'#eafff2':'#fff',{align:'middle',r:-3,s:1.6,sc:v.yes?'#0d3b2c':'#7c0f14'});
+    : text('ALL OK?',389,135,10.5,v.yes?'#0d3b2c':'#ffd0c4',{align:'middle',r:-9})+text(v.yes?'YES':'NO',390,164,v.yes?21:29,v.yes?'#eafff2':'#fff',{align:'middle',r:-3,s:1.6,sc:v.yes?'#0d3b2c':'#7c0f14'});
   return g('page',monitor([[358,127],[420,114],[418,176],[360,171]],face,v.rackOff?'#2a2342':v.yes?'#2fb574':'url(#red)'));
 }
 function desk(){
@@ -631,7 +630,9 @@ function cabinet(open: boolean){
   s+=path('M98,168 l3,-11 h14 l2,10z','#c4633f',{s:1.8})+path('M108,157 q-3,-14 -12,-13 M108,157 q1,-18 8,-20 M109,157 q5,-9 13,-6','none',{s:2.6,sc:'#8a7a4a'});
   return g('cabinet',s);
 }
-function dock(){return g('dock',poly([[224,236],[262,235],[264,255],[223,256]],'#2d2640',{s:2.2})+poly([[223,256],[264,255],[270,262],[217,263]],'#4b4566',{s:2.2})+path('M245,239 l-6,8 h5 l-2,6 l7,-8 h-5z','#ffd166',{s:.8}))}
+function dock(){return g('dock',path('M225,256 V243 Q225,237 231,237 H257 Q263,237 263,243 V255Z','#645c88',{s:2.2})+poly([[223,256],[265,255],[271,262],[217,263]],'#4b4566',{s:2.2})+path('M231,259.6 h8 M249,259.2 h8','none',{s:2.4,sc:'#d9d4de'})+
+  // its one job, drawn on the front
+  circ(244,246.5,6.4,'#4b4566',{s:1.6})+path('M239.4,244.4 q4.6,-4 9.2,0','none',{s:1.4,sc:'#b9b4c4'})+circ(244,248,1.5,'#b9b4c4',{s:0}))}
 function rack(off: boolean){
   let s=poly([[452,56],[526,52],[530,240],[456,243]],'#0f0a1a',{s:2.6})+poly([[446,50],[532,45],[531,54],[452,58]],'#7a4a3c',{s:2});
   s+=poly([[462,66],[519,63],[522,234],[465,237]],'#2a2342',{s:2});
@@ -643,7 +644,11 @@ function rack(off: boolean){
   for(let i=0;i<14;i++) s+=`<path d="M531,${64+i*12.4} L546,${59+i*13}" stroke="#5f3326" stroke-width="2.4"/>`;
   return g('rack',s);
 }
-function ups(){return g('ups',poly([[384,216],[418,214],[420,252],[386,255]],'#2d2640',{s:2.4})+poly([[389,221],[413,219.5],[414,229],[390,230.5]],'#171026',{s:1.4})+`<circle class="led" cx="396" cy="241" r="3.2" fill="#ffb020"/><path d="M403,238 h11 M403,243 h11" stroke="#5a5078" stroke-width="2"/>`+path('M386,250 q-18,14 -34,4 q-16,-10 -40,2','none',{s:2.6}))}
+function ups(){return g('ups',path('M373,250 q-11,8 -11,-15','none',{s:2.6})+rect(357.5,226.5,9,9,'#d9cfe6',{s:1.6})+poly([[370,219],[420,217],[421,257],[372,260]],'#4b4566',{s:2.4})+poly([[371,220.4],[419,218.4],[419,221.4],[371,223.4]],'#7d75a0',{s:0})+
+  // a battery, in case the box doesn't say so
+  rect(414,226,2.6,5.4,'#ffd166',{s:1.2})+rect(400.6,222.6,13.8,12,'#ffd166',{s:1.8})+path('M408.6,223.6 l-4.6,5.6 h3.4 l-1.4,4.4 l5.2,-5.8 h-3.4z',INK,{s:0})+`<circle class="led" cx="408" cy="238.6" r="2.4" fill="#ffb020"/>`+
+  `<g transform="rotate(-4 385 231)">`+rect(372.8,223.6,25,16,'#ffe45e',{s:1.4})+text('DO NOT',385.3,230.6,6,INK,{align:'middle',font:'soft'})+text('OPEN',385.3,237.2,6.4,'#b22a22',{align:'middle',font:'soft'})+`</g><g transform="rotate(3 397 249)">`+
+  rect(378,241.6,37.4,15.2,'#fffaf0',{s:1.4})+text('SERIOUSLY,',396.7,248.6,6.1,'#2b3f7a',{align:'middle',font:'soft',r:-2})+text('MEL',397.6,255.2,6.4,'#2b3f7a',{align:'middle',font:'soft',r:-3})+'</g>')}
 function chair(){
   let s=path('M318,262 v16','none',{s:6})+path('M318,278 l-26,12 M318,278 l27,11 M318,278 l3,17','none',{s:6,sc:INK})+path('M318,278 l-26,12 M318,278 l27,11 M318,278 l3,17','none',{s:2.6,sc:'#564c78'});
   ([[291,293],[346,292],[321,298]] as XY[]).forEach(([x,y])=>s+=circ(x,y,4,'#2d2640',{s:2}));
@@ -653,38 +658,43 @@ function chair(){
 }
 function hoodieOnChair(){
   let s=path('M290,206 q5,-18 28,-18 q23,0 28,18 l4,38 q-6,5 -11,1 l-3,-16 l-1,20 q-17,5 -34,0 l-1,-20 l-3,16 q-5,4 -11,-1z','#5b7a9c',{s:2.6});
-  s+=path('M300,198 q18,-13 36,0 q-2,13 -18,14 q-16,-1 -18,-14','#46617f',{s:2})+path('M312,212 l-1,13 M324,212 l1,13','none',{s:1.8,sc:'#e9f1fb'});
-  s+=`<path d="M310,234 v-9 l4,3 h8 l4,-3 v9 q-8,6 -16,0z" fill="#ffd166"/><circle cx="315" cy="232" r="1.1" fill="${INK}"/><circle cx="321" cy="232" r="1.1" fill="${INK}"/>`;
+  s+=path('M300,198 q18,-13 36,0 q-2,13 -18,14 q-16,-1 -18,-14','#46617f',{s:2})+path('M318,212 v39','none',{s:1.8})+path('M313.5,212 v7 M322.5,212 v7','none',{s:1.8,sc:'#e9f1fb'});
+  s+=path('M304,241 v-9 l3.4,3 h4.4 l3.4,-3 v9 q-5.6,5 -11.2,0z','#ffd166',{s:1.4})+`<circle cx="307.4" cy="239" r="1" fill="${INK}"/><circle cx="311.8" cy="239" r="1" fill="${INK}"/>`;
   return g('hoodie',s);
 }
 function roomba(){return g('roomba',circ(232,306,25,'#1d1530',{ry:9.5,s:2.4})+circ(232,302,25,'#4b4566',{ry:9.5,s:2.4})+circ(232,301,13,'#645c88',{ry:4.6,s:1.4})+`<circle class="led" cx="232" cy="300" r="2.4" fill="#ff3b30"/>`+path('M212,304 q20,8 40,0','none',{s:1.4,sc:'#2b2440'}))}
 function basket(){
-  let s=path('M146,262 l5,36 q14,5 28,0 l6,-37z','#37506b',{s:2.4})+`<path d="M152,268 l4,30 M162,269 l1,32 M173,269 l-1,32 M181,267 l-4,30 M149,277 h33 M151,288 h29" stroke="#22364c" stroke-width="1.5"/>`;
-  const ball=(x: number,y: number,r: number)=>path(`M${x-r},${y} q${-1},${-r} ${r*.8},${-r} q${r},${-2} ${r*1.2},${r*.9} q${1},${r} ${-r},${r} q${-r},${2} ${-r},${-r*.9}`,'#f0e6cf',{s:1.6})+`<path d="M${x-r*.4},${y-r*.2} l${r*.6},${-r*.3} l${r*.2},${r*.6}" stroke="#a99c80" stroke-width="1.2" fill="none"/>`;
-  s+=ball(156,258,8)+ball(168,255,8)+ball(178,259,7)+ball(166,248,7)+ball(198,284,7)+ball(137,300,7);
+  // Each one's been crumpled on its own merits.
+  const ball=(x: number,y: number,r: number,a: number)=>`<g transform="translate(${x},${y}) rotate(${a}) scale(${r/8})">`+poly([[-8,.8],[-6,-5.6],[-.8,-8],[3.6,-5.6],[8,-2.8],[6.8,3.2],[2.8,8],[-3.2,6.8]],'#f0e6cf',{s:1.7})+'<path d="M-6,-5.6 L-.8,-.8 L3.6,-5.6 M-.8,-.8 L.8,4 L6.8,3.2 M-.8,-.8 L-4.8,2.4" stroke="#a99c80" stroke-width="1.2" fill="none" stroke-linejoin="round"/></g>';
+  let s=ball(173,254,8,40)+ball(156,256,8,0)+ball(165,247,8.5,80)+ball(179,258,7,130)+path('M146,262 l5,36 q14,5 28,0 l6,-37z','#37506b',{s:2.4})+`<path d="M152,268 l4,30 M162,269 l1,32 M173,269 l-1,32 M181,267 l-4,30 M149,277 h33 M151,288 h29" stroke="#22364c" stroke-width="1.5"/>`;
+  s+=ball(198,284,7.5,20)+ball(137,300,7.5,100);
   return g('basket',s);
 }
 function door(open: boolean){
-  if(open) return g('door',poly([[592,66],[632,40],[634,322],[596,262]],'url(#dawn)',{s:2.8})+
-    `<path d="M594,214 L633,236 L634,320 L596,262Z" fill="#6d8f5a"/><path d="M600,268 L612,226 L622,228 L630,312Z" fill="#e8c9a0"/><path d="M594,150 l10,-8 l9,9 l9,-7 l11,10 v86 l-39,-26z" fill="#5b3a66" opacity=".8"/>`+
-    poly([[630,42],[640,30],[640,338],[633,322]],'#8a4631',{s:2.4}));
-  return g('door',poly([[592,66],[632,40],[634,322],[596,262]],'#4a2a22',{s:2.8})+poly([[597,76],[627,56],[629,306],[601,255]],'#a55a3c',{s:2})+
-    poly([[603,186],[622,190],[623,276],[605,242]],'#8a4631',{s:1.6})+circ(606,172,3.8,'#ffd166',{s:1.8}));
+  // Outside: a hill, the house across the road, a lawn, and the way over there.
+  if(open) return g('door',poly([[592,66],[618,49],[618,287],[596,254]],'url(#dawn)',{s:0})+
+    `<path d="M593,140 Q604,126 618,134 V176 H594Z" fill="#8a5a86"/><path d="M594,166 H618 V287 L596,254Z" fill="#6d8f5a"/><path d="M594,160 H618 V168 H594Z" fill="#4b3a66"/><path d="M604,168 h3.5 Q607,214 616,284 L603,264 Q607,206 604,168Z" fill="#e8c9a0"/>`+
+    path('M599,161 V142 L597,143 L606,131 L616,143 L614,142 V161Z','#5b3a66',{s:1.4})+rect(603,146,6.4,7,'#ffc46b',{s:1})+poly([[592,66],[597,62.8],[601,261],[596,254]],'#7a4a3c',{s:1.4})+path('M618,49 L592,66 L596,254 L618,287','none',{s:2.8})+
+    poly([[615,55],[641,33],[641,330],[617,288]],'#a55a3c',{s:2.6})+poly([[621,190],[636,193],[637,300],[622,274]],'#8a4631',{s:1.6})+circ(621.5,171,3.6,'#ffd166',{s:1.8}));
+  return g('door',poly([[592,66],[632,40],[634,310],[596,254]],'#4a2a22',{s:2.8})+poly([[597,76],[627,56],[629,297],[601,248]],'#a55a3c',{s:2})+
+    poly([[603,186],[622,190],[623,272],[605,238]],'#8a4631',{s:1.6})+circ(606,172,3.8,'#ffd166',{s:1.8}));
 }
-// It has a face so that you'll trust it.
-function lock(){
-  return g('lock',path('M600,98 q0,-5 5,-6 l14,-4 q5,-1 5,5 l0,56 q0,5 -5,5 l-13,-2 q-5,-1 -5,-6z','#e9f1fb',{s:2.4})+
+// It has a face so that you'll trust it. It goes where the door goes.
+function lock(open: boolean){
+  return g('lock',(open?'<g transform="matrix(.84 0 0 1 113.5 -2)">':'<g>')+path('M600,98 q0,-5 5,-6 l14,-4 q5,-1 5,5 l0,56 q0,5 -5,5 l-13,-2 q-5,-1 -5,-6z','#e9f1fb',{s:2.4})+
     path('M604,101 l15,-4 q2,0 2,3 l0,26 q0,2 -2,2 l-13,-1 q-2,0 -2,-2z','#173a4a',{s:1.6})+
     `<circle cx="609" cy="110" r="1.9" fill="#7df3e1"/><circle cx="616.5" cy="108.6" r="1.9" fill="#7df3e1"/><path d="M607,116 q5.5,6 12,-1" stroke="#7df3e1" stroke-width="1.9" fill="none" stroke-linecap="round"/>`+
-    poly([[607,135],[617,134],[617,145],[607,145]],'#241a38',{s:1.6})+`<path d="M609.5,145v-4h5v4" fill="#e0a33a"/>`);
+    poly([[607,135],[617,134],[617,145],[607,145]],'#241a38',{s:1.6})+`<path d="M609.5,145v-4h5v4" fill="#e0a33a"/></g>`);
 }
 function coat(){return g('coat',circ(566,86,3,'#ffd166',{s:1.6})+path('M555,98 q-9,20 -9,48 q4,5 9,2 l3,-30z','#a0662e',{s:2.2})+path('M577,98 q9,20 8,48 q-4,5 -9,2 l-2,-30z','#8a5526',{s:2.2})+path('M566,88 q-13,5 -14,20 l-1,62 q8,7 15,3 q9,4 16,-2 l-2,-63 q-2,-15 -14,-20','#b8783a',{s:2.4})+path('M566,92 l-1,80 M559,96 l7,14 l8,-14','none',{s:1.6,sc:'#7c4a20'})+`<path d="M554,112 l-2,54 q4,4 7,3 l1,-60z" fill="#7c4a20" opacity=".45"/>`)}
 const wire=(d: string,ends: XY[])=>path(d,'none',{s:5.4})+path(d,'none',{s:2.6,sc:'#3fa9ff'})+ends.map(([x,y])=>rect(x-5,y-5,10,9,'#dff1ff',{s:1.6})).join('');
 function cable(v: View){
-  if(v.cableModem) return g('cable',wire('M336,66 C352,104 378,98 372,78 S432,66 440,104 S442,150 420,148',[[336,67],[417,148]]));
+  // Off the end of the shelf and down behind the monitors, where everything goes.
+  if(v.cableModem) return g('cable',wire('M356,57 C380,56 384,92 369,94 C355,95 358,74 370,79 C382,85 383,106 385,122 V140',[[354,56]]));
+  if(v.cableDoor&&v.open) return g('cable',wire('M506,226 C508,262 548,274 572,262 S610,214 613,180 S618,146 627,141',[[506,222],[627,140]]));
   if(v.cableDoor) return g('cable',wire('M506,226 C508,262 548,268 566,252 S596,206 598,176 S606,150 612,144',[[506,222],[612,142]]));
   // The other end's in his hand. See fx.
-  if(v.endDoor) return g('cable',wire('M612,144 C608,152 600,166 600,180',[[612,142]]));
+  if(v.endDoor) return g('cable',v.open?wire('M627,141 C621,152 613,166 613,180',[[627,140]]):wire('M612,144 C608,152 600,166 600,180',[[612,142]]));
   if(v.endRack) return g('cable',wire('M506,226 C507,234 509,242 510,250',[[506,222]]));
   return '';
 }
@@ -705,9 +715,9 @@ function draw(o: View): string {
   s+=`<path d="M68,20 L58,234 M572,12 L586,238 M68,20 L572,12" stroke="${INK}" stroke-width="2" fill="none"/>`;
   // rug
   s+=g('rug',circ(332,307,186,'#2f6f7a',{ry:38,s:2.6})+circ(332,306,163,'none',{ry:30,s:3,sc:'#f0b45a'})+circ(332,306,152,'none',{ry:26.5,s:1.4,sc:'#e2604f'}));
-  s+=windowG()+corkboard()+(o.noTicket?'':ticket())+shelf()+modem()+sailboat(!!o.noBoat)+cabinet(!!o.drawer)+rack(!!o.rackOff)+coat()+door(!!o.open)+lock();
-  s+=ups()+dock()+desk()+monitors()+page(o)+mugs()+chair()+(o.worn?'':hoodieOnChair())+basket()+cable(o)+roomba();
+  s+=windowG()+corkboard()+(o.noTicket?'':ticket())+shelf()+modem()+sailboat(!!o.noBoat)+cabinet(!!o.drawer)+rack(!!o.rackOff)+coat()+door(!!o.open)+lock(!!o.open);
+  s+=ups()+dock()+desk()+(o.cableModem?cable(o):'')+monitors()+page(o)+mugs()+chair()+(o.worn?'':hoodieOnChair())+basket()+(o.cableModem?'':cable(o))+roomba();
   return s;
 }
-function light(o: View): string {return `<ellipse cx="308" cy="160" rx="250" ry="150" fill="url(#glow)"/><ellipse cx="135" cy="150" rx="120" ry="130" fill="url(#warm)" opacity=".55"/><polygon points="97,160 178,152 300,352 120,360" fill="#ffc46b" opacity=".09"/>${o.rackOff?'':'<ellipse cx="494" cy="150" rx="80" ry="120" fill="url(#green)"/>'}${o.yes&&!o.rackOff?'<ellipse cx="392" cy="160" rx="90" ry="80" fill="url(#green)"/>':''}${o.open?'<polygon points="592,70 634,50 634,322 560,352 440,346" fill="#ffc46b" opacity=".2"/>':''}`}
+function light(o: View): string {return `<ellipse cx="308" cy="160" rx="250" ry="150" fill="url(#glow)"/><ellipse cx="135" cy="150" rx="120" ry="130" fill="url(#warm)" opacity=".55"/><polygon points="97,160 178,152 300,352 120,360" fill="#ffc46b" opacity=".09"/>${o.rackOff?'':'<ellipse cx="494" cy="150" rx="80" ry="120" fill="url(#green)"/>'}${o.yes&&!o.rackOff?'<ellipse cx="392" cy="160" rx="90" ry="80" fill="url(#green)"/>':''}${o.open?'<polygon points="593,70 614,57 615,286 560,352 440,346" fill="#ffc46b" opacity=".2"/>':''}`}
 function fore(): string {return `<rect x="0" y="0" width="640" height="360" fill="url(#vig)"/>`}
